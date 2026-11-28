@@ -161,7 +161,8 @@ spec:
                     description: Name is the skill's name as LocalAI reports it.
                     type: string
                   projectId:
-                    description: ProjectID is the project that owns a project-layer skill.
+                    description: ProjectID is the project that owns a project-layer
+                      skill.
                     type: string
                 type: object
               conditions:

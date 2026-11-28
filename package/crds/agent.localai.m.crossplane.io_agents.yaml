@@ -207,7 +207,8 @@ spec:
                     description: Owner is the LocalAI user id that owns the agent.
                     type: string
                   projectId:
-                    description: ProjectID is the project the agent currently belongs to.
+                    description: ProjectID is the project the agent currently belongs
+                      to.
                     type: string
                 type: object
               conditions:
