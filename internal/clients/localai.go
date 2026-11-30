@@ -6,6 +6,7 @@ import (
 	"crypto/x509"
 	"net/http"
 	"strings"
+	"sync"
 
 	xpv1 "github.com/crossplane/crossplane/apis/v2/core/v2"
 	"github.com/pkg/errors"
@@ -56,6 +57,53 @@ func NewLocalAIHTTPClient(ctx context.Context, cfg laiclient.Config) (*http.Clie
 		return oauth2Cfg.Client(context.WithValue(ctx, oauth2.HTTPClient, base)), nil
 	}
 	return nil, errors.New("either an API key or tokenURL/clientID/clientSecret must be configured")
+}
+
+// ClientSet holds the clients built from one ProviderConfig-derived config.
+type ClientSet struct {
+	LocalAI *laiclient.Client
+	HTTP    *http.Client
+	Raw     *RawClient
+}
+
+var clientSets sync.Map // map[laiclient.Config]*ClientSet
+
+// GetClientSet returns the clients for cfg, building them at most once per
+// process.
+//
+// crossplane-runtime calls a controller's Connect on every reconcile of every
+// managed resource. Building clients there allocates a fresh http.Transport
+// and reloads the system CA pool for each call. Because the controllers'
+// Disconnect is a no-op, those transports keep idle connections and their
+// goroutines alive forever, so memory grows on every reconcile until the pod
+// is OOMKilled. Caching by config gives each ProviderConfig one transport for
+// the lifetime of the process instead of one per reconcile.
+func GetClientSet(ctx context.Context, cfg laiclient.Config) (*ClientSet, error) {
+	if cs, ok := clientSets.Load(cfg); ok {
+		return cs.(*ClientSet), nil
+	}
+	// A reconcile context is cancelled when the reconcile ends, so it must not
+	// be captured by a client that outlives that reconcile.
+	buildCtx := context.Background()
+	laic, err := laiclient.New(buildCtx, cfg)
+	if err != nil {
+		return nil, errors.Wrap(err, "cannot build LocalAI client")
+	}
+	hc, err := NewLocalAIHTTPClient(buildCtx, cfg)
+	if err != nil {
+		return nil, errors.Wrap(err, "cannot build LocalAI HTTP client")
+	}
+	cs := &ClientSet{
+		LocalAI: laic,
+		HTTP:    hc,
+		Raw: &RawClient{
+			BaseURL: strings.TrimRight(cfg.BaseURL, "/"),
+			APIKey:  cfg.APIKey,
+			HTTP:    hc,
+		},
+	}
+	actual, _ := clientSets.LoadOrStore(cfg, cs)
+	return actual.(*ClientSet), nil
 }
 
 // GetProviderConfig fetches the ProviderConfig named by ref from namespace.

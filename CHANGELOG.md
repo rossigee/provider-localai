@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Memory leak: controllers were building new LocalAI HTTP transports, TLS CA pools and raw clients on every reconcile of every managed resource, while `Disconnect` was a no-op. Idle connections and their goroutines accumulated until the provider pod was OOMKilled. Clients are now cached per ProviderConfig and reused for the lifetime of the process.
 - `Project` managed resource: when a slug-valued external-name yields a 404 from LocalAI's UUID-only lookup, `Observe` now falls back to a name lookup and adopts the existing project's real UUID, instead of treating the project as absent and creating a duplicate on every reconcile.
 - `Project` managed resource: `Observe` now compares new-chat tool defaults and always-on attached lists (order-insensitively), so GitOps-only edits to those lists reconcile instead of being silently ignored.
 

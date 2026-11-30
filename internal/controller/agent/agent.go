@@ -69,15 +69,11 @@ func (c *connector) Connect(ctx context.Context, mg resource.Managed) (managed.E
 	if err != nil {
 		return nil, errors.Wrap(err, "cannot build LocalAI client config")
 	}
-	laic, err := laiclient.New(ctx, cfg)
-	if err != nil {
-		return nil, errors.Wrap(err, "cannot build LocalAI client")
-	}
-	raw, err := clients.NewRawClient(cfg)
+	cs, err := clients.GetClientSet(ctx, cfg)
 	if err != nil {
 		return nil, err
 	}
-	return &external{client: laic, raw: raw}, nil
+	return &external{client: cs.LocalAI, raw: cs.Raw}, nil
 }
 
 type external struct {

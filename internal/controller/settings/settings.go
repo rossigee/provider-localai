@@ -200,11 +200,11 @@ func (c *connector) Connect(ctx context.Context, mg resource.Managed) (managed.E
 	if err != nil {
 		return nil, errors.Wrap(err, "cannot build LocalAI client config")
 	}
-	hc, err := clients.NewLocalAIHTTPClient(ctx, cfg)
+	cs, err := clients.GetClientSet(ctx, cfg)
 	if err != nil {
-		return nil, errors.Wrap(err, "cannot build LocalAI HTTP client")
+		return nil, err
 	}
-	return &external{cfg: cfg, httpClient: hc}, nil
+	return &external{cfg: cfg, httpClient: cs.HTTP}, nil
 }
 
 // parseSettings decodes spec.forProvider.settings and checks every key against
