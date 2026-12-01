@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `VERSION` tracks the released image again (`v0.15.1`), so `scripts/release.sh` validates the version being tagged instead of being bypassed by a manual tag.
 - `crossplane-runtime/v2` is pinned to the `rossigee` fork's `v2.5.0-dev-5` series, matching the platform standard.
 
 ### Fixed
