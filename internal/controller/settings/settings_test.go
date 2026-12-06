@@ -392,3 +392,15 @@ func settingsHashFor(t *testing.T, raw string) string {
 	}
 	return h
 }
+
+func TestParseSettingsAcceptsMCPConnectorsAllowPrivateBool(t *testing.T) {
+	for _, v := range []bool{true, false} {
+		raw, _ := json.Marshal(map[string]any{"mcp_connectors_allow_private": v})
+		if _, err := parseSettings(string(raw)); err != nil {
+			t.Errorf("mcp_connectors_allow_private %v: %v, want accepted", v, err)
+		}
+	}
+	if _, err := parseSettings(`{"mcp_connectors_allow_private":"true"}`); err == nil {
+		t.Error("mcp_connectors_allow_private string: accepted, want rejection")
+	}
+}

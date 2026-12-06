@@ -68,6 +68,25 @@ spec:
                     items:
                       type: string
                     type: array
+                  builtins:
+                    description: |-
+                      Builtins are the action classes the agent may use when a run has nobody
+                      present. The provider always manages the full set: any class left false
+                      is revoked on the next reconcile.
+                    properties:
+                      addons:
+                        description: Addons grants act.addons.
+                        type: boolean
+                      files:
+                        description: Files grants act.files.
+                        type: boolean
+                      send:
+                        description: Send grants act.send.
+                        type: boolean
+                      spend:
+                        description: Spend grants act.spend.
+                        type: boolean
+                    type: object
                   collections:
                     description: |-
                       Collections lists the names of the knowledge-base collections the agent
