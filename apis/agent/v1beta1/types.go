@@ -17,6 +17,26 @@ type AgentFolder struct {
 	Mode string `json:"mode,omitempty"`
 }
 
+// AgentBuiltins are the action classes an agent may use. Each field maps to one
+// LocalAI action class (act.files, act.addons, act.send, act.spend).
+type AgentBuiltins struct {
+	// Files grants act.files.
+	// +optional
+	Files bool `json:"files,omitempty"`
+
+	// Addons grants act.addons.
+	// +optional
+	Addons bool `json:"addons,omitempty"`
+
+	// Send grants act.send.
+	// +optional
+	Send bool `json:"send,omitempty"`
+
+	// Spend grants act.spend.
+	// +optional
+	Spend bool `json:"spend,omitempty"`
+}
+
 // AgentParameters are the desired settings of a saved LocalAI agent.
 type AgentParameters struct {
 	// Name is the agent's display name.
@@ -51,6 +71,12 @@ type AgentParameters struct {
 	// Addons lists the IDs of the add-ons the agent may use.
 	// +optional
 	Addons []string `json:"addons,omitempty"`
+
+	// Builtins are the action classes the agent may use when a run has nobody
+	// present. The provider always manages the full set: any class left false
+	// is revoked on the next reconcile.
+	// +optional
+	Builtins AgentBuiltins `json:"builtins,omitempty"`
 
 	// Network is LocalAI's network preset for the agent. Empty means off.
 	// +optional

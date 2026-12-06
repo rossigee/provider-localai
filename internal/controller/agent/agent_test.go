@@ -2,6 +2,7 @@ package agent
 
 import (
 	"context"
+	"encoding/json"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -340,5 +341,98 @@ func TestCreateAdoptsExistingAgentWithOwnerScope(t *testing.T) {
 	}
 	if got := cr.Status.AtProvider.Owner; got != "tenant-user" {
 		t.Errorf("status owner after adoption = %q, want tenant-user", got)
+	}
+}
+
+func TestObserveDetectsBuiltinsDrift(t *testing.T) {
+	e, _ := agentExternal(t, func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.WriteString(w, `{"id":"a1","name":"reviewer","model":"m1","instructions":"review things","description":"","mcp_servers":[],"addons":[],"collections":["docs"],"skills":[],"network":"off","builtins":{"files":true}}`)
+	})
+	cr := agentCR("reviewer")
+	meta.SetExternalName(cr, "a1")
+	cr.Spec.ForProvider.Builtins = agentv1beta1.AgentBuiltins{Files: true, Spend: true}
+	obs, err := e.Observe(context.Background(), cr)
+	if err != nil {
+		t.Fatalf("Observe: %v", err)
+	}
+	if !obs.ResourceExists || obs.ResourceUpToDate {
+		t.Errorf("observation = %+v, want existing but not up to date", obs)
+	}
+}
+
+func TestObserveBuiltinsMatchIsUpToDate(t *testing.T) {
+	e, _ := agentExternal(t, func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.WriteString(w, `{"id":"a1","name":"reviewer","model":"m1","instructions":"review things","description":"","mcp_servers":[],"addons":[],"collections":["docs"],"skills":[],"network":"off","builtins":{"spend":true}}`)
+	})
+	cr := agentCR("reviewer")
+	meta.SetExternalName(cr, "a1")
+	cr.Spec.ForProvider.Builtins = agentv1beta1.AgentBuiltins{Spend: true}
+	obs, err := e.Observe(context.Background(), cr)
+	if err != nil {
+		t.Fatalf("Observe: %v", err)
+	}
+	if !obs.ResourceExists || !obs.ResourceUpToDate {
+		t.Errorf("observation = %+v, want existing and up to date", obs)
+	}
+}
+
+func TestObserveUnsetBuiltinsRevokesGrants(t *testing.T) {
+	e, _ := agentExternal(t, func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.WriteString(w, `{"id":"a1","name":"reviewer","model":"m1","instructions":"review things","description":"","mcp_servers":[],"addons":[],"collections":["docs"],"skills":[],"network":"off","builtins":{"spend":true}}`)
+	})
+	cr := agentCR("reviewer")
+	meta.SetExternalName(cr, "a1")
+	obs, err := e.Observe(context.Background(), cr)
+	if err != nil {
+		t.Fatalf("Observe: %v", err)
+	}
+	if !obs.ResourceExists || obs.ResourceUpToDate {
+		t.Errorf("observation = %+v, want existing but not up to date (unset means no grants)", obs)
+	}
+}
+
+func TestCreateSendsBuiltins(t *testing.T) {
+	e, _ := agentExternal(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			t.Errorf("method = %s, want POST", r.Method)
+		}
+		var body map[string]any
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			t.Fatalf("decode body: %v", err)
+		}
+		builtins, ok := body["builtins"].(map[string]any)
+		if !ok || builtins["spend"] != true || len(builtins) != 1 {
+			t.Errorf("builtins = %v, want {spend: true}", body["builtins"])
+		}
+		w.WriteHeader(http.StatusCreated)
+		_, _ = io.WriteString(w, `{"id":"a9","name":"reviewer"}`)
+	})
+	cr := agentCR("reviewer")
+	cr.Spec.ForProvider.Builtins = agentv1beta1.AgentBuiltins{Spend: true}
+	if _, err := e.Create(context.Background(), cr); err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+}
+
+func TestUpdateSendsBuiltins(t *testing.T) {
+	e, _ := agentExternal(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPut {
+			t.Errorf("method = %s, want PUT", r.Method)
+		}
+		var body map[string]any
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			t.Fatalf("decode body: %v", err)
+		}
+		builtins, ok := body["builtins"].(map[string]any)
+		if !ok || builtins["spend"] != true || len(builtins) != 1 {
+			t.Errorf("builtins = %v, want {spend: true}", body["builtins"])
+		}
+		_, _ = io.WriteString(w, matchingAgentJSON)
+	})
+	cr := agentCR("reviewer")
+	meta.SetExternalName(cr, "a1")
+	cr.Spec.ForProvider.Builtins = agentv1beta1.AgentBuiltins{Spend: true}
+	if _, err := e.Update(context.Background(), cr); err != nil {
+		t.Fatalf("Update: %v", err)
 	}
 }

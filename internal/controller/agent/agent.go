@@ -136,6 +136,9 @@ func agentUpToDate(cr *agentv1beta1.Agent, a *laiclient.Agent) bool {
 		!equalStrings(a.MCPServers, p.MCPServers) || !equalStrings(a.Addons, p.Addons) {
 		return false
 	}
+	if a.Builtins != builtinsOf(p.Builtins) {
+		return false
+	}
 	return folderUpToDate(p.Folder, a.Folder)
 }
 
@@ -173,6 +176,11 @@ func equalStrings(a, b []string) bool {
 	return true
 }
 
+// builtinsOf converts the spec's builtin grants to the client's wire type.
+func builtinsOf(b agentv1beta1.AgentBuiltins) laiclient.AgentBuiltins {
+	return laiclient.AgentBuiltins{Files: b.Files, Addons: b.Addons, Send: b.Send, Spend: b.Spend}
+}
+
 // agentWrite builds the body LocalAI expects from the spec.
 func agentWrite(cr *agentv1beta1.Agent) laiclient.AgentWrite {
 	p := cr.Spec.ForProvider
@@ -185,6 +193,7 @@ func agentWrite(cr *agentv1beta1.Agent) laiclient.AgentWrite {
 		Addons:       p.Addons,
 		Collections:  p.Collections,
 		Skills:       p.Skills,
+		Builtins:     builtinsOf(p.Builtins),
 		Network:      p.Network,
 	}
 	if p.Folder != nil {
