@@ -46,9 +46,14 @@ const (
 // allowedKeys are the runtime settings a Settings resource may set. Keys are
 // excluded when they control authentication or cross-origin access (api_keys,
 // csrf, cors, cors_allow_origins), make LocalAI fetch remote content (galleries,
-// autoload_*), open a network (p2p_*, federated, mcp_connectors_allow_private),
-// or enable tools (chats_*, client_jobs_allow_all_tools). Add a key here only
-// after deciding it cannot be used to reach credentials or remote hosts.
+// autoload_*), open a network (p2p_*, federated), or enable tools (chats_*,
+// client_jobs_allow_all_tools). Add a key here only after deciding it cannot be
+// used to reach credentials or remote hosts.
+//
+// mcp_connectors_allow_private is a deliberate opt-in: it lets chat MCP
+// connectors reach private/internal addresses. It defaults to false in LocalAI
+// and is only admitted here because some managed deployments need in-cluster
+// MCP proxies; operators should pair it with network policies.
 //
 // blockedKeys are keys LocalAI rejects on /api/settings because they are managed
 // elsewhere (e.g. on the add-on owner). They are reported with a specific
@@ -90,6 +95,7 @@ var boolKeys = map[string]bool{
 	"home_page_area_enabled":          true,
 	"shared_pages_enabled":            true,
 	"user_page_shares_enabled":        true,
+	"mcp_connectors_allow_private":    true,
 }
 
 var unitFloatKeys = map[string]bool{ // 0.0-1.0 fraction
