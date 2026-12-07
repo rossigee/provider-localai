@@ -1,0 +1,38 @@
+# A Mail add-on connector binding managed with GitOps semantics.
+# The binding belongs to the identity behind the ProviderConfig's API key.
+# Saved agents owned by that identity reference it by name in their
+# connections map (e.g. connections: {mail: [<binding-id>]}).
+#
+# The password lives in a Secret; it is read at reconcile time and sealed by
+# LocalAI. It is never logged and never appears in status.
+apiVersion: mailconnection.localai.m.crossplane.io/v1beta1
+kind: MailConnection
+metadata:
+  name: example-mail
+  namespace: crossplane-system
+spec:
+  forProvider:
+    # Name shown to agents in LocalAI; unique per owning identity.
+    name: example-mail
+    address: agent@example.com
+    # Username defaults to address.
+    username: agent@example.com
+    passwordSecretRef:
+      name: example-mail-password
+      namespace: crossplane-system
+      key: password
+    imap:
+      host: imap.example.com
+      port: 993
+      security: tls
+    smtp:
+      host: smtp.example.com
+      port: 587
+      security: starttls
+    # Optional: restrict which IMAP folders the agents may read.
+    # folders: [INBOX]
+    # Optional: off (default) allows no write tools; propose requires
+    # confirmation per send/draft; auto lets the agent write directly.
+    writeMode: propose
+  providerConfigRef:
+    name: localai

@@ -1,0 +1,372 @@
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  annotations:
+    controller-gen.kubebuilder.io/version: v0.23.0
+  name: mailconnections.mailconnection.localai.m.crossplane.io
+spec:
+  group: mailconnection.localai.m.crossplane.io
+  names:
+    categories:
+    - crossplane
+    - managed
+    - localai
+    kind: MailConnection
+    listKind: MailConnectionList
+    plural: mailconnections
+    shortNames:
+    - mc
+    singular: mailconnection
+  scope: Namespaced
+  versions:
+  - additionalPrinterColumns:
+    - jsonPath: .spec.forProvider.name
+      name: BINDING
+      type: string
+    - jsonPath: .status.atProvider.writeMode
+      name: WRITE
+      type: string
+    - jsonPath: .status.conditions[?(@.type=='Ready')].status
+      name: READY
+      type: string
+    - jsonPath: .status.conditions[?(@.type=='Synced')].status
+      name: SYNCED
+      type: string
+    - jsonPath: .metadata.creationTimestamp
+      name: AGE
+      type: date
+    name: v1beta1
+    schema:
+      openAPIV3Schema:
+        description: |-
+          A MailConnection manages a LocalAI Mail add-on connector binding as a
+          managed resource.
+        properties:
+          apiVersion:
+            description: |-
+              APIVersion defines the versioned schema of this representation of an object.
+              Servers should convert recognized schemas to the latest internal value, and
+              may reject unrecognized values.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources
+            type: string
+          kind:
+            description: |-
+              Kind is a string value representing the REST resource this object represents.
+              Servers may infer this from the endpoint the client submits requests to.
+              Cannot be updated.
+              In CamelCase.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds
+            type: string
+          metadata:
+            type: object
+          spec:
+            properties:
+              forProvider:
+                description: |-
+                  MailConnectionParameters define the desired state of a LocalAI mail
+                  connector binding. The binding belongs to the identity behind the
+                  ProviderConfig's API key (the provider service account). Saved agents of
+                  that identity reference it by name in their connection sets
+                  (spec.forProvider.mcpServers-like `connections` map via the agent's
+                  connections field); other users cannot see or use it unless the owning
+                  agent is shared with them.
+                properties:
+                  address:
+                    description: |-
+                      Address is the mailbox address. It is the From: of sent mail and the
+                      key the add-on holds the connection under.
+                    minLength: 3
+                    type: string
+                  displayName:
+                    description: DisplayName is the display name of the sender. Defaults
+                      to empty.
+                    type: string
+                  draftsFolder:
+                    description: |-
+                      DraftsFolder names the folder save-draft uses when the server does not
+                      tag a folder with the SPECIAL-USE attribute \Drafts.
+                    type: string
+                  enabled:
+                    description: Enabled creates the binding disabled when false.
+                      Defaults to true.
+                    type: boolean
+                  folders:
+                    description: |-
+                      Folders optionally limits which IMAP folders the agents may read.
+                      Empty means every folder.
+                    items:
+                      type: string
+                    maxItems: 20
+                    type: array
+                  imap:
+                    description: IMAP is the IMAP server endpoint.
+                    properties:
+                      host:
+                        description: Host is the host name of the server. Must be
+                          a DNS name or IP literal.
+                        minLength: 1
+                        type: string
+                      port:
+                        description: 'Port is the TCP port (IMAP: 143 or 993; SMTP:
+                          465 or 587).'
+                        format: int32
+                        maximum: 65535
+                        minimum: 1
+                        type: integer
+                      security:
+                        description: |-
+                          Security is how the connection is protected: "tls" (implicit TLS, e.g.
+                          IMAP 993 / SMTP 465), "starttls" (upgrade before login, e.g. IMAP 143 /
+                          SMTP 587) or "none" (cleartext; refused by the add-on unless explicitly
+                          accepted there).
+                        enum:
+                        - tls
+                        - starttls
+                        - none
+                        type: string
+                    required:
+                    - host
+                    - port
+                    - security
+                    type: object
+                  name:
+                    description: |-
+                      Name is the connection name in LocalAI, unique per owner. It is what
+                      agents and people pick from the connection list.
+                    maxLength: 100
+                    minLength: 1
+                    pattern: ^[a-z0-9][a-z0-9 ._-]*$
+                    type: string
+                  passwordSecretRef:
+                    description: |-
+                      PasswordSecretRef references the key holding the password (or app
+                      password) of the mailbox. The value is never logged nor reported in
+                      status. The reference is resolved in the resource's own namespace
+                      unless namespace is set.
+                    properties:
+                      key:
+                        description: The key to select.
+                        type: string
+                      name:
+                        description: Name of the secret.
+                        type: string
+                      namespace:
+                        description: Namespace of the secret.
+                        type: string
+                    required:
+                    - key
+                    - name
+                    - namespace
+                    type: object
+                  smtp:
+                    description: SMTP is the SMTP submission endpoint.
+                    properties:
+                      host:
+                        description: Host is the host name of the server. Must be
+                          a DNS name or IP literal.
+                        minLength: 1
+                        type: string
+                      port:
+                        description: 'Port is the TCP port (IMAP: 143 or 993; SMTP:
+                          465 or 587).'
+                        format: int32
+                        maximum: 65535
+                        minimum: 1
+                        type: integer
+                      security:
+                        description: |-
+                          Security is how the connection is protected: "tls" (implicit TLS, e.g.
+                          IMAP 993 / SMTP 465), "starttls" (upgrade before login, e.g. IMAP 143 /
+                          SMTP 587) or "none" (cleartext; refused by the add-on unless explicitly
+                          accepted there).
+                        enum:
+                        - tls
+                        - starttls
+                        - none
+                        type: string
+                    required:
+                    - host
+                    - port
+                    - security
+                    type: object
+                  username:
+                    description: Username is the login for both servers. Defaults
+                      to address.
+                    type: string
+                  writeMode:
+                    description: |-
+                      WriteMode decides whether the mail write tools may run. "off" allows no
+                      write; "propose" stores each write as a proposal the person confirms;
+                      "auto" lets writes run at once. Defaults to "off".
+                    enum:
+                    - "off"
+                    - propose
+                    - auto
+                    type: string
+                required:
+                - address
+                - imap
+                - name
+                - passwordSecretRef
+                - smtp
+                type: object
+              managementPolicies:
+                default:
+                - '*'
+                description: |-
+                  THIS IS A BETA FIELD. It is on by default but can be opted out
+                  through a Crossplane feature flag.
+                  ManagementPolicies specify the array of actions Crossplane is allowed to
+                  take on the managed and external resources.
+                  See the design doc for more information: https://github.com/crossplane/crossplane/blob/499895a25d1a1a0ba1604944ef98ac7a1a71f197/design/design-doc-observe-only-resources.md?plain=1#L223
+                  and this one: https://github.com/crossplane/crossplane/blob/444267e84783136daa93568b364a5f01228cacbe/design/one-pager-ignore-changes.md
+                items:
+                  description: |-
+                    A ManagementAction represents an action that the Crossplane controllers
+                    can take on an external resource.
+                  enum:
+                  - Observe
+                  - Create
+                  - Update
+                  - Delete
+                  - LateInitialize
+                  - '*'
+                  type: string
+                type: array
+              providerConfigRef:
+                default:
+                  kind: ClusterProviderConfig
+                  name: default
+                description: |-
+                  ProviderConfigReference specifies how the provider that will be used to
+                  create, observe, update, and delete this managed resource should be
+                  configured.
+                properties:
+                  kind:
+                    description: Kind of the referenced object.
+                    type: string
+                  name:
+                    description: Name of the referenced object.
+                    type: string
+                required:
+                - kind
+                - name
+                type: object
+              writeConnectionSecretToRef:
+                description: |-
+                  WriteConnectionSecretToReference specifies the namespace and name of a
+                  Secret to which any connection details for this managed resource should
+                  be written. Connection details frequently include the endpoint, username,
+                  and password required to connect to the managed resource.
+                properties:
+                  name:
+                    description: Name of the secret.
+                    type: string
+                required:
+                - name
+                type: object
+            required:
+            - forProvider
+            type: object
+          status:
+            properties:
+              atProvider:
+                description: MailConnectionObservation reflects the state LocalAI
+                  reports for the binding.
+                properties:
+                  bindingId:
+                    description: |-
+                      BindingID is the ID LocalAI assigned to the binding. It is also the
+                      external name of this resource.
+                    type: string
+                  credentialHash:
+                    description: |-
+                      CredentialHash is the SHA-256 of the sealed credential as last applied.
+                      It detects password rotation without ever storing the password.
+                    type: string
+                  enabled:
+                    description: Enabled is the binding's current enabled flag.
+                    type: boolean
+                  lastTestResult:
+                    description: |-
+                      LastTestResult summarizes the outcome of the last connector test
+                      triggered by the annotation ("ok" or the error). Empty when never tested.
+                    type: string
+                  lastTestTriggeredAt:
+                    description: |-
+                      LastTestTriggeredAt records the value of the localai.crossplane.io/test
+                      annotation that was last acted upon.
+                    type: string
+                  writeMode:
+                    description: WriteMode is the binding's current write mode.
+                    type: string
+                type: object
+              conditions:
+                description: Conditions of the resource.
+                items:
+                  description: A Condition that may apply to a resource.
+                  properties:
+                    lastTransitionTime:
+                      description: |-
+                        LastTransitionTime is the last time this condition transitioned from one
+                        status to another.
+                      format: date-time
+                      type: string
+                    message:
+                      description: |-
+                        A Message containing details about this condition's last transition from
+                        one status to another, if any.
+                      type: string
+                    observedGeneration:
+                      description: |-
+                        ObservedGeneration represents the .metadata.generation that the condition was set based upon.
+                        For instance, if .metadata.generation is currently 12, but the .status.conditions[x].observedGeneration is 9, the condition is out of date
+                        with respect to the current state of the instance.
+                      format: int64
+                      type: integer
+                    reason:
+                      description: A Reason for this condition's last transition from
+                        one status to another.
+                      type: string
+                    status:
+                      description: Status of this condition; is it currently True,
+                        False, or Unknown?
+                      type: string
+                    type:
+                      description: |-
+                        Type of this condition. At most one of each condition type may apply to
+                        a resource at any point in time.
+                      type: string
+                  required:
+                  - lastTransitionTime
+                  - reason
+                  - status
+                  - type
+                  type: object
+                type: array
+                x-kubernetes-list-map-keys:
+                - type
+                x-kubernetes-list-type: map
+              lastHandledReconcileAt:
+                description: |-
+                  LastHandledReconcileAt holds the value of the most recent
+                  reconcile-requested-at annotation token that the controller has
+                  processed. Users can compare this to the annotation to determine
+                  whether a reconcile request has been handled.
+                type: string
+              observedGeneration:
+                description: |-
+                  ObservedGeneration is the latest metadata.generation
+                  which resulted in either a ready state, or stalled due to error
+                  it can not recover from without human intervention.
+                format: int64
+                type: integer
+            type: object
+        required:
+        - spec
+        type: object
+    served: true
+    storage: true
+    subresources:
+      status: {}
