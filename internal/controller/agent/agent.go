@@ -140,6 +140,11 @@ func agentUpToDate(cr *agentv1beta1.Agent, a *laiclient.Agent) bool {
 	if len(p.Builtins) > 0 && !sameBuiltins(p.Builtins, a.Builtins) {
 		return false
 	}
+	// Unset connections leave LocalAI's stored set alone; a non-nil map
+	// (including empty) is desired state.
+	if p.Connections != nil && !sameConnections(p.Connections, a.Connections) {
+		return false
+	}
 	return folderUpToDate(p.Folder, a.Folder)
 }
 
@@ -196,9 +201,25 @@ func sameBuiltins(a, b []string) bool {
 	return true
 }
 
+// sameConnections reports whether two add-on→binding maps name the same
+// bindings in the same order per add-on. LocalAI preserves caller order.
+func sameConnections(want, got map[string][]string) bool {
+	if len(want) != len(got) {
+		return false
+	}
+	for k, wv := range want {
+		gv, ok := got[k]
+		if !ok || !equalStrings(wv, gv) {
+			return false
+		}
+	}
+	return true
+}
+
 // agentWrite builds the body LocalAI expects from the spec. Builtins are only
 // sent when the spec sets a non-empty list; omit and empty keep LocalAI's
-// stored grants.
+// stored grants. Connections are sent whenever the spec sets the map
+// (including empty, which clears LocalAI's stored set).
 func agentWrite(cr *agentv1beta1.Agent) laiclient.AgentWrite {
 	p := cr.Spec.ForProvider
 	out := laiclient.AgentWrite{
@@ -214,6 +235,13 @@ func agentWrite(cr *agentv1beta1.Agent) laiclient.AgentWrite {
 	}
 	if len(p.Builtins) > 0 {
 		out.Builtins = append([]string(nil), p.Builtins...)
+	}
+	if p.Connections != nil {
+		conns := make(map[string][]string, len(p.Connections))
+		for k, v := range p.Connections {
+			conns[k] = append([]string(nil), v...)
+		}
+		out.Connections = &conns
 	}
 	if p.Folder != nil {
 		out.Folder = &laiclient.AgentFolderWrite{Path: p.Folder.Path, Mode: p.Folder.Mode}

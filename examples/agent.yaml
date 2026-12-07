@@ -16,6 +16,11 @@ spec:
       - books
     mcpServers:
       - odoo
+    # connections maps add-on IDs to connector binding IDs owned by the same
+    # LocalAI identity as this agent (e.g. a MailConnection external-name).
+    # connections:
+    #   mail:
+    #     - 3605a24db8012482273eb4f7
     network: off
     # Set to a LocalAI user ID to manage this agent on that user's behalf.
     # owner: tenant-user

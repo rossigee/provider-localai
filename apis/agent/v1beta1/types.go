@@ -59,6 +59,13 @@ type AgentParameters struct {
 	// +optional
 	Builtins []string `json:"builtins,omitempty"`
 
+	// Connections maps add-on IDs to LocalAI connector binding IDs the agent's
+	// chats may use (for example mail: ["<binding-id>"]). Omit to leave
+	// LocalAI's stored connections alone. Set to an empty object to clear them.
+	// Each binding must belong to the same LocalAI identity as the agent.
+	// +optional
+	Connections map[string][]string `json:"connections,omitempty"`
+
 	// Network is LocalAI's network preset for the agent. Empty means off.
 	// +optional
 	Network string `json:"network,omitempty"`

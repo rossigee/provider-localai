@@ -84,6 +84,17 @@ spec:
                     items:
                       type: string
                     type: array
+                  connections:
+                    additionalProperties:
+                      items:
+                        type: string
+                      type: array
+                    description: |-
+                      Connections maps add-on IDs to LocalAI connector binding IDs the agent's
+                      chats may use (for example mail: ["<binding-id>"]). Omit to leave
+                      LocalAI's stored connections alone. Set to an empty object to clear them.
+                      Each binding must belong to the same LocalAI identity as the agent.
+                    type: object
                   description:
                     description: Description is a short description of the agent.
                     type: string

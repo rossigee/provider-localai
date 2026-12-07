@@ -78,6 +78,12 @@ func (in *AgentSpec) DeepCopyInto(out *AgentSpec) {
 	out.ForProvider.MCPServers = append([]string(nil), in.ForProvider.MCPServers...)
 	out.ForProvider.Addons = append([]string(nil), in.ForProvider.Addons...)
 	out.ForProvider.Builtins = append([]string(nil), in.ForProvider.Builtins...)
+	if in.ForProvider.Connections != nil {
+		out.ForProvider.Connections = make(map[string][]string, len(in.ForProvider.Connections))
+		for k, v := range in.ForProvider.Connections {
+			out.ForProvider.Connections[k] = append([]string(nil), v...)
+		}
+	}
 	if in.ForProvider.Folder != nil {
 		folder := *in.ForProvider.Folder
 		out.ForProvider.Folder = &folder
