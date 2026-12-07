@@ -454,3 +454,112 @@ func TestUpdateSendsBuiltins(t *testing.T) {
 		t.Fatalf("Update: %v", err)
 	}
 }
+
+func TestObserveDetectsConnectionsDrift(t *testing.T) {
+	e, _ := agentExternal(t, func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.WriteString(w, `{"id":"a1","name":"reviewer","model":"m1","instructions":"review things","description":"","mcp_servers":[],"addons":[],"collections":["docs"],"skills":[],"network":"off","connections":{"mail":["old"]}}`)
+	})
+	cr := agentCR("reviewer")
+	meta.SetExternalName(cr, "a1")
+	cr.Spec.ForProvider.Connections = map[string][]string{"mail": {"new"}}
+	obs, err := e.Observe(context.Background(), cr)
+	if err != nil {
+		t.Fatalf("Observe: %v", err)
+	}
+	if !obs.ResourceExists || obs.ResourceUpToDate {
+		t.Errorf("observation = %+v, want existing but not up to date", obs)
+	}
+}
+
+func TestObserveConnectionsMatchIsUpToDate(t *testing.T) {
+	e, _ := agentExternal(t, func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.WriteString(w, `{"id":"a1","name":"reviewer","model":"m1","instructions":"review things","description":"","mcp_servers":[],"addons":[],"collections":["docs"],"skills":[],"network":"off","connections":{"mail":["b1"]}}`)
+	})
+	cr := agentCR("reviewer")
+	meta.SetExternalName(cr, "a1")
+	cr.Spec.ForProvider.Connections = map[string][]string{"mail": {"b1"}}
+	obs, err := e.Observe(context.Background(), cr)
+	if err != nil {
+		t.Fatalf("Observe: %v", err)
+	}
+	if !obs.ResourceExists || !obs.ResourceUpToDate {
+		t.Errorf("observation = %+v, want existing and up to date", obs)
+	}
+}
+
+func TestObserveUnsetConnectionsKeepsStored(t *testing.T) {
+	e, _ := agentExternal(t, func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.WriteString(w, `{"id":"a1","name":"reviewer","model":"m1","instructions":"review things","description":"","mcp_servers":[],"addons":[],"collections":["docs"],"skills":[],"network":"off","connections":{"mail":["b1"]}}`)
+	})
+	cr := agentCR("reviewer")
+	meta.SetExternalName(cr, "a1")
+	obs, err := e.Observe(context.Background(), cr)
+	if err != nil {
+		t.Fatalf("Observe: %v", err)
+	}
+	if !obs.ResourceExists || !obs.ResourceUpToDate {
+		t.Errorf("observation = %+v, want existing and up to date (unset keeps stored)", obs)
+	}
+}
+
+func TestCreateSendsConnections(t *testing.T) {
+	e, _ := agentExternal(t, func(w http.ResponseWriter, r *http.Request) {
+		var body map[string]any
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			t.Fatalf("decode body: %v", err)
+		}
+		conns, ok := body["connections"].(map[string]any)
+		if !ok {
+			t.Fatalf("connections = %v, want object", body["connections"])
+		}
+		mail, _ := conns["mail"].([]any)
+		if len(mail) != 1 || mail[0] != "b1" {
+			t.Errorf("connections.mail = %v, want [b1]", conns["mail"])
+		}
+		w.WriteHeader(http.StatusCreated)
+		_, _ = io.WriteString(w, `{"id":"a9","name":"reviewer"}`)
+	})
+	cr := agentCR("reviewer")
+	cr.Spec.ForProvider.Connections = map[string][]string{"mail": {"b1"}}
+	if _, err := e.Create(context.Background(), cr); err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+}
+
+func TestCreateSendsEmptyConnectionsToClear(t *testing.T) {
+	e, _ := agentExternal(t, func(w http.ResponseWriter, r *http.Request) {
+		var body map[string]any
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			t.Fatalf("decode body: %v", err)
+		}
+		conns, ok := body["connections"].(map[string]any)
+		if !ok || len(conns) != 0 {
+			t.Errorf("connections = %v, want empty object", body["connections"])
+		}
+		w.WriteHeader(http.StatusCreated)
+		_, _ = io.WriteString(w, `{"id":"a9","name":"reviewer"}`)
+	})
+	cr := agentCR("reviewer")
+	cr.Spec.ForProvider.Connections = map[string][]string{}
+	if _, err := e.Create(context.Background(), cr); err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+}
+
+func TestCreateOmitsUnsetConnections(t *testing.T) {
+	e, _ := agentExternal(t, func(w http.ResponseWriter, r *http.Request) {
+		var body map[string]any
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			t.Fatalf("decode body: %v", err)
+		}
+		if _, ok := body["connections"]; ok {
+			t.Errorf("connections = %v, want omitted", body["connections"])
+		}
+		w.WriteHeader(http.StatusCreated)
+		_, _ = io.WriteString(w, `{"id":"a9","name":"reviewer"}`)
+	})
+	cr := agentCR("reviewer")
+	if _, err := e.Create(context.Background(), cr); err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+}

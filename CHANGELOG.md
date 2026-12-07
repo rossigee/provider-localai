@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `Agent` `spec.forProvider.connections`: map of add-on ID → connector binding
+  IDs (`mail: ["<binding-id>"]`). Omit to keep LocalAI's stored set; set to
+  `{}` to clear. Bindings must belong to the same LocalAI identity as the
+  agent (the ProviderConfig API key when `owner` is unset). Requires
+  `localai-client` with agent connections support.
+
 ### Changed
 
 - **Breaking:** `spec.forProvider.builtins` on `Agent` is now a list of grant
