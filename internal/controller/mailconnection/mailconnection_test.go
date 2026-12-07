@@ -59,7 +59,7 @@ func (f *fakeLocalAI) handler() http.Handler {
 			for _, b := range f.bindings {
 				if b["name"] == body["name"] {
 					w.WriteHeader(http.StatusConflict)
-					fmt.Fprint(w, `{"error":{"message":"a connection with this name exists"}}`)
+					_, _ = fmt.Fprint(w, `{"error":{"message":"a connection with this name exists"}}`)
 					return
 				}
 			}
@@ -84,7 +84,7 @@ func (f *fakeLocalAI) handler() http.Handler {
 			realID := strings.TrimSuffix(id, "/test")
 			if _, ok := f.bindings[realID]; !ok {
 				w.WriteHeader(http.StatusNotFound)
-				fmt.Fprint(w, `{"error":{"message":"not found"}}`)
+				_, _ = fmt.Fprint(w, `{"error":{"message":"not found"}}`)
 				return
 			}
 			f.testCalls++
@@ -94,7 +94,7 @@ func (f *fakeLocalAI) handler() http.Handler {
 		b, ok := f.bindings[id]
 		if !ok {
 			w.WriteHeader(http.StatusNotFound)
-			fmt.Fprint(w, `{"error":{"message":"not found"}}`)
+			_, _ = fmt.Fprint(w, `{"error":{"message":"not found"}}`)
 			return
 		}
 		switch r.Method {
@@ -103,7 +103,7 @@ func (f *fakeLocalAI) handler() http.Handler {
 		case http.MethodPut:
 			if f.failPUT {
 				w.WriteHeader(http.StatusInternalServerError)
-				fmt.Fprint(w, `{"error":{"message":"boom"}}`)
+				_, _ = fmt.Fprint(w, `{"error":{"message":"boom"}}`)
 				return
 			}
 			var body map[string]any
@@ -166,8 +166,6 @@ func newExternal(t *testing.T, srv *httptest.Server, kube client.Client) *extern
 	}
 	return &external{cfg: cfg, raw: raw, kube: kube}
 }
-
-type fakeKube = client.Client
 
 func newKube(t *testing.T, objs ...client.Object) client.Client {
 	t.Helper()
