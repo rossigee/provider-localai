@@ -49,8 +49,7 @@ const (
 	// and record the outcome in status.lastTestResult.
 	TestAnnotation = "localai.crossplane.io/test"
 
-	mailKind       = "mail"
-	defaultEnabled = true
+	mailKind = "mail"
 )
 
 // Setup registers the MailConnection controller.
@@ -173,13 +172,6 @@ func credential(cr *mailconnectionv1beta1.MailConnection, password string) (stri
 	return string(raw), hex.EncodeToString(sum[:]), nil
 }
 
-func desiredEnabled(p *mailconnectionv1beta1.MailConnectionParameters) bool {
-	if p.Enabled == nil {
-		return defaultEnabled
-	}
-	return *p.Enabled
-}
-
 func desiredWriteMode(p *mailconnectionv1beta1.MailConnectionParameters) string {
 	if p.WriteMode == "" {
 		return "off"
@@ -212,8 +204,9 @@ func (e *external) Observe(ctx context.Context, mg resource.Managed) (managed.Ex
 	}
 
 	p := &cr.Spec.ForProvider
+	// Enabled is not compared: Mail is tool-only and LocalAI refuses enabled
+	// on write, so the observed flag is always false and never drift.
 	upToDate := b.Name == p.Name &&
-		b.Enabled == desiredEnabled(p) &&
 		b.WriteMode == desiredWriteMode(p) &&
 		(pwErr != nil || cr.Status.AtProvider.CredentialHash == credHash)
 
@@ -269,7 +262,6 @@ func (e *external) Create(ctx context.Context, mg resource.Managed) (managed.Ext
 		Name:      p.Name,
 		Kind:      mailKind,
 		Token:     token,
-		Enabled:   desiredEnabled(p),
 		WriteMode: desiredWriteMode(p),
 	})
 	if err != nil {
@@ -314,7 +306,6 @@ func (e *external) Update(ctx context.Context, mg resource.Managed) (managed.Ext
 	}
 	if err := clients.UpdateConnector(ctx, e.raw, id, clients.ConnectorWrite{
 		Name:      p.Name,
-		Enabled:   desiredEnabled(p),
 		WriteMode: desiredWriteMode(p),
 		Token:     token,
 	}); err != nil {

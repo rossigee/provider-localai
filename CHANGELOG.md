@@ -18,6 +18,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `MailConnection` create/update no longer send `enabled` (or `agent_id`) to
+  LocalAI. Mail is a tool-only connector kind; LocalAI refuses `enabled` with
+  `400 a tool-only connection does not listen`. Spec `enabled` is ignored;
+  Observe no longer treats it as drift.
 - Agent writes no longer send builtins as a boolean object (`{files, addons,
   send, spend}`), which LocalAI rejected with `400 the body is not valid JSON`
   and which broke Observe decoding for every agent since v0.15.3.
@@ -27,7 +31,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- `MailConnection` managed resource (`mailconnection.localai.m.crossplane.io/v1beta1`): manages a LocalAI Mail add-on connector binding — mailbox address, IMAP/SMTP endpoints, write mode (`off|propose|auto`), enabled flag and optional folder allowlist — as a managed resource. The password is read from a referenced Secret (never logged, never in status); the SHA-256 of the applied credential is stored in `status.atProvider.credentialHash` so secret rotations trigger a re-apply while the value itself never leaves the cluster. The binding belongs to the identity behind the ProviderConfig's API key; grant it to other users' agents in the UI. Set the `localai.crossplane.io/test: <rfc3339>` annotation to run the connector's authentication test (IMAP+SMTP login) and record the outcome in `status.atProvider.lastTestResult`.
+- `MailConnection` managed resource (`mailconnection.localai.m.crossplane.io/v1beta1`): manages a LocalAI Mail add-on connector binding — mailbox address, IMAP/SMTP endpoints, write mode (`off|propose|auto`) and optional folder allowlist — as a managed resource. Spec `enabled` is ignored (mail is tool-only). The password is read from a referenced Secret (never logged, never in status); the SHA-256 of the applied credential is stored in `status.atProvider.credentialHash` so secret rotations trigger a re-apply while the value itself never leaves the cluster. The binding belongs to the identity behind the ProviderConfig's API key; grant it to other users' agents in the UI. Set the `localai.crossplane.io/test: <rfc3339>` annotation to run the connector's authentication test (IMAP+SMTP login) and record the outcome in `status.atProvider.lastTestResult`.
 
 
 - `Settings` managed resource: instance, runtime and page settings that were

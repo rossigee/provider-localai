@@ -24,12 +24,14 @@ type Connector struct {
 }
 
 // connectorWrite is the request body of POST/PUT /api/chats/connectors.
+// Enabled and accept_any are intentionally omitted: Mail (and other tool-only
+// kinds) refuse them with 400 "a tool-only connection does not listen". The
+// server clears agent_id on every save for tool-only kinds, so it is omitted
+// rather than sent as an empty string.
 type connectorWrite struct {
 	Kind      string `json:"kind,omitempty"`
 	Name      string `json:"name"`
 	Token     string `json:"token,omitempty"`
-	AgentID   string `json:"agent_id"`
-	Enabled   bool   `json:"enabled"`
 	WriteMode string `json:"write_mode,omitempty"`
 }
 
@@ -37,12 +39,12 @@ type connectorsList struct {
 	Connectors []Connector `json:"connectors"`
 }
 
-// ConnectorWrite describes the desired binding state.
+// ConnectorWrite describes the desired binding state. Enabled is not a field:
+// tool-only kinds (mail) refuse it.
 type ConnectorWrite struct {
 	Name      string
 	Kind      string
 	Token     string
-	Enabled   bool
 	WriteMode string
 }
 
@@ -52,7 +54,7 @@ type ConnectorWrite struct {
 func CreateConnector(ctx context.Context, raw *RawClient, in ConnectorWrite) (*Connector, error) {
 	var out Connector
 	if err := raw.Do(ctx, "POST", connectorsPath, connectorWrite{
-		Kind: in.Kind, Name: in.Name, Token: in.Token, AgentID: "", Enabled: in.Enabled, WriteMode: in.WriteMode,
+		Kind: in.Kind, Name: in.Name, Token: in.Token, WriteMode: in.WriteMode,
 	}, &out); err != nil {
 		return nil, err
 	}
@@ -108,7 +110,7 @@ func UpdateConnector(ctx context.Context, raw *RawClient, id string, in Connecto
 func connectorsBody(ctx context.Context, raw *RawClient, method, path string, in ConnectorWrite) (*Connector, error) {
 	var out Connector
 	err := raw.Do(ctx, method, path, connectorWrite{
-		Name: in.Name, Token: in.Token, AgentID: "", Enabled: in.Enabled, WriteMode: in.WriteMode,
+		Name: in.Name, Token: in.Token, WriteMode: in.WriteMode,
 	}, &out)
 	return &out, err
 }
