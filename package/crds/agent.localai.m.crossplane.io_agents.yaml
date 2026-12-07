@@ -70,23 +70,13 @@ spec:
                     type: array
                   builtins:
                     description: |-
-                      Builtins are the action classes the agent may use when a run has nobody
-                      present. The provider always manages the full set: any class left false
-                      is revoked on the next reconcile.
-                    properties:
-                      addons:
-                        description: Addons grants act.addons.
-                        type: boolean
-                      files:
-                        description: Files grants act.files.
-                        type: boolean
-                      send:
-                        description: Send grants act.send.
-                        type: boolean
-                      spend:
-                        description: Spend grants act.spend.
-                        type: boolean
-                    type: object
+                      Builtins lists LocalAI grant names the agent may use when a run has nobody
+                      present (for example "act.spend", "act.files"). Omit or leave empty to
+                      leave whatever LocalAI has stored alone. A non-empty list replaces the
+                      agent's full grant set.
+                    items:
+                      type: string
+                    type: array
                   collections:
                     description: |-
                       Collections lists the names of the knowledge-base collections the agent
