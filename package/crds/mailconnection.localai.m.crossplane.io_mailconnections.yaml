@@ -88,8 +88,11 @@ spec:
                       tag a folder with the SPECIAL-USE attribute \Drafts.
                     type: string
                   enabled:
-                    description: Enabled creates the binding disabled when false.
-                      Defaults to true.
+                    description: |-
+                      Enabled is ignored. Mail is a tool-only LocalAI connection kind: the
+                      server refuses enabled (and accept_any) with 400 "a tool-only connection
+                      does not listen". The field is retained so existing manifests stay
+                      valid; the controller never sends it to LocalAI.
                     type: boolean
                   folders:
                     description: |-
@@ -286,7 +289,9 @@ spec:
                       It detects password rotation without ever storing the password.
                     type: string
                   enabled:
-                    description: Enabled is the binding's current enabled flag.
+                    description: |-
+                      Enabled is the binding's current enabled flag. For mail (tool-only) this
+                      is always false.
                     type: boolean
                   lastTestResult:
                     description: |-

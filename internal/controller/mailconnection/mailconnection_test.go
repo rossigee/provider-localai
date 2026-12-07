@@ -56,6 +56,9 @@ func (f *fakeLocalAI) handler() http.Handler {
 			var body map[string]any
 			_ = json.NewDecoder(r.Body).Decode(&body)
 			f.postBodys = append(f.postBodys, body)
+			if refuseToolOnlyListen(w, body) {
+				return
+			}
 			for _, b := range f.bindings {
 				if b["name"] == body["name"] {
 					w.WriteHeader(http.StatusConflict)
@@ -67,7 +70,7 @@ func (f *fakeLocalAI) handler() http.Handler {
 			f.nextID++
 			b := map[string]any{
 				"id": id, "name": body["name"], "kind": body["kind"], "agent_id": "",
-				"enabled": body["enabled"], "write_mode": body["write_mode"], "has_token": true,
+				"enabled": false, "write_mode": body["write_mode"], "has_token": true,
 			}
 			f.bindings[id] = b
 			w.WriteHeader(http.StatusCreated)
@@ -109,6 +112,9 @@ func (f *fakeLocalAI) handler() http.Handler {
 			var body map[string]any
 			_ = json.NewDecoder(r.Body).Decode(&body)
 			f.putBodys = append(f.putBodys, body)
+			if refuseToolOnlyListen(w, body) {
+				return
+			}
 			for k, v := range body {
 				if k == "token" && v != "" {
 					b["has_token"] = true
@@ -135,8 +141,23 @@ func writeJSON(w http.ResponseWriter, v any) {
 	_ = json.NewEncoder(w).Encode(v)
 }
 
+// refuseToolOnlyListen mirrors LocalAI: mail (tool-only) refuses enabled /
+// accept_any with 400 "a tool-only connection does not listen".
+func refuseToolOnlyListen(w http.ResponseWriter, body map[string]any) bool {
+	if _, has := body["enabled"]; has {
+		w.WriteHeader(http.StatusBadRequest)
+		_, _ = fmt.Fprint(w, `{"error":{"message":"a tool-only connection does not listen"}}`)
+		return true
+	}
+	if _, has := body["accept_any"]; has {
+		w.WriteHeader(http.StatusBadRequest)
+		_, _ = fmt.Fprint(w, `{"error":{"message":"a tool-only connection does not listen"}}`)
+		return true
+	}
+	return false
+}
+
 func testCR(name string) *mailconnectionv1beta1.MailConnection {
-	enabled := true
 	return &mailconnectionv1beta1.MailConnection{
 		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: name},
 		Spec: mailconnectionv1beta1.MailConnectionSpec{
@@ -151,7 +172,6 @@ func testCR(name string) *mailconnectionv1beta1.MailConnection {
 				IMAP:      mailconnectionv1beta1.MailEndpoint{Host: "imap.example.com", Port: 993, Security: "tls"},
 				SMTP:      mailconnectionv1beta1.MailEndpoint{Host: "smtp.example.com", Port: 587, Security: "starttls"},
 				WriteMode: "propose",
-				Enabled:   &enabled,
 			},
 		},
 	}
@@ -227,6 +247,35 @@ func TestCreateCreatesBindingAndSetsExternalName(t *testing.T) {
 	}
 	if acct["username"] != "egon@example.com" {
 		t.Errorf("username = %v", acct["username"])
+	}
+	if _, has := body["enabled"]; has {
+		t.Errorf("POST must omit enabled for tool-only mail, got %v", body["enabled"])
+	}
+	if _, has := body["agent_id"]; has {
+		t.Errorf("POST must omit agent_id for tool-only mail, got %v", body["agent_id"])
+	}
+}
+
+func TestCreateOmitsEnabledEvenWhenSpecSetsIt(t *testing.T) {
+	fs := newFakeLocalAI()
+	srv := httptest.NewServer(fs.handler())
+	defer srv.Close()
+	kb := newKube(t, passwordSecret("s3cret"))
+	e := newExternal(t, srv, kb)
+
+	cr := newCR()
+	enabled := true
+	cr.Spec.ForProvider.Enabled = &enabled
+	if _, err := e.Create(context.Background(), cr); err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+	fs.mu.Lock()
+	defer fs.mu.Unlock()
+	if len(fs.postBodys) != 1 {
+		t.Fatalf("expected 1 POST, got %d", len(fs.postBodys))
+	}
+	if _, has := fs.postBodys[0]["enabled"]; has {
+		t.Fatalf("spec.enabled must not be sent; got %v", fs.postBodys[0]["enabled"])
 	}
 }
 
@@ -355,7 +404,7 @@ func TestDeleteIsIdempotent(t *testing.T) {
 
 func TestCreateAdoptsExistingBindingWithSameName(t *testing.T) {
 	fs := newFakeLocalAI()
-	fs.bindings["existing-1"] = map[string]any{"id": "existing-1", "name": "egon-mail", "kind": "mail", "enabled": true, "write_mode": "off", "agent_id": "", "has_token": true}
+	fs.bindings["existing-1"] = map[string]any{"id": "existing-1", "name": "egon-mail", "kind": "mail", "enabled": false, "write_mode": "off", "agent_id": "", "has_token": true}
 	srv := httptest.NewServer(fs.handler())
 	defer srv.Close()
 	kb := newKube(t, passwordSecret("s3cret"))

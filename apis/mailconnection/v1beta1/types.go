@@ -85,7 +85,10 @@ type MailConnectionParameters struct {
 	// +optional
 	WriteMode string `json:"writeMode,omitempty"`
 
-	// Enabled creates the binding disabled when false. Defaults to true.
+	// Enabled is ignored. Mail is a tool-only LocalAI connection kind: the
+	// server refuses enabled (and accept_any) with 400 "a tool-only connection
+	// does not listen". The field is retained so existing manifests stay
+	// valid; the controller never sends it to LocalAI.
 	// +optional
 	Enabled *bool `json:"enabled,omitempty"`
 }
@@ -96,7 +99,8 @@ type MailConnectionObservation struct {
 	// external name of this resource.
 	BindingID string `json:"bindingId,omitempty"`
 
-	// Enabled is the binding's current enabled flag.
+	// Enabled is the binding's current enabled flag. For mail (tool-only) this
+	// is always false.
 	Enabled bool `json:"enabled,omitempty"`
 
 	// WriteMode is the binding's current write mode.
