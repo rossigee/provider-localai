@@ -136,7 +136,8 @@ func agentUpToDate(cr *agentv1beta1.Agent, a *laiclient.Agent) bool {
 		!equalStrings(a.MCPServers, p.MCPServers) || !equalStrings(a.Addons, p.Addons) {
 		return false
 	}
-	if a.Builtins != builtinsOf(p.Builtins) {
+	// Unset or empty builtins leave LocalAI's stored grants alone.
+	if len(p.Builtins) > 0 && !sameBuiltins(p.Builtins, a.Builtins) {
 		return false
 	}
 	return folderUpToDate(p.Folder, a.Folder)
@@ -176,12 +177,28 @@ func equalStrings(a, b []string) bool {
 	return true
 }
 
-// builtinsOf converts the spec's builtin grants to the client's wire type.
-func builtinsOf(b agentv1beta1.AgentBuiltins) laiclient.AgentBuiltins {
-	return laiclient.AgentBuiltins{Files: b.Files, Addons: b.Addons, Send: b.Send, Spend: b.Spend}
+// sameBuiltins reports whether two grant-name lists name the same grants, in
+// any order. LocalAI does not promise to return them in spec order.
+func sameBuiltins(a, b []string) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	counts := make(map[string]int, len(a))
+	for _, v := range a {
+		counts[v]++
+	}
+	for _, v := range b {
+		counts[v]--
+		if counts[v] < 0 {
+			return false
+		}
+	}
+	return true
 }
 
-// agentWrite builds the body LocalAI expects from the spec.
+// agentWrite builds the body LocalAI expects from the spec. Builtins are only
+// sent when the spec sets a non-empty list; omit and empty keep LocalAI's
+// stored grants.
 func agentWrite(cr *agentv1beta1.Agent) laiclient.AgentWrite {
 	p := cr.Spec.ForProvider
 	out := laiclient.AgentWrite{
@@ -193,8 +210,10 @@ func agentWrite(cr *agentv1beta1.Agent) laiclient.AgentWrite {
 		Addons:       p.Addons,
 		Collections:  p.Collections,
 		Skills:       p.Skills,
-		Builtins:     builtinsOf(p.Builtins),
 		Network:      p.Network,
+	}
+	if len(p.Builtins) > 0 {
+		out.Builtins = append([]string(nil), p.Builtins...)
 	}
 	if p.Folder != nil {
 		out.Folder = &laiclient.AgentFolderWrite{Path: p.Folder.Path, Mode: p.Folder.Mode}

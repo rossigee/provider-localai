@@ -77,6 +77,7 @@ func (in *AgentSpec) DeepCopyInto(out *AgentSpec) {
 	out.ForProvider.Collections = append([]string(nil), in.ForProvider.Collections...)
 	out.ForProvider.MCPServers = append([]string(nil), in.ForProvider.MCPServers...)
 	out.ForProvider.Addons = append([]string(nil), in.ForProvider.Addons...)
+	out.ForProvider.Builtins = append([]string(nil), in.ForProvider.Builtins...)
 	if in.ForProvider.Folder != nil {
 		folder := *in.ForProvider.Folder
 		out.ForProvider.Folder = &folder

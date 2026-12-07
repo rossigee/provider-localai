@@ -346,11 +346,11 @@ func TestCreateAdoptsExistingAgentWithOwnerScope(t *testing.T) {
 
 func TestObserveDetectsBuiltinsDrift(t *testing.T) {
 	e, _ := agentExternal(t, func(w http.ResponseWriter, r *http.Request) {
-		_, _ = io.WriteString(w, `{"id":"a1","name":"reviewer","model":"m1","instructions":"review things","description":"","mcp_servers":[],"addons":[],"collections":["docs"],"skills":[],"network":"off","builtins":{"files":true}}`)
+		_, _ = io.WriteString(w, `{"id":"a1","name":"reviewer","model":"m1","instructions":"review things","description":"","mcp_servers":[],"addons":[],"collections":["docs"],"skills":[],"network":"off","builtins":["act.files"]}`)
 	})
 	cr := agentCR("reviewer")
 	meta.SetExternalName(cr, "a1")
-	cr.Spec.ForProvider.Builtins = agentv1beta1.AgentBuiltins{Files: true, Spend: true}
+	cr.Spec.ForProvider.Builtins = []string{"act.files", "act.spend"}
 	obs, err := e.Observe(context.Background(), cr)
 	if err != nil {
 		t.Fatalf("Observe: %v", err)
@@ -362,23 +362,23 @@ func TestObserveDetectsBuiltinsDrift(t *testing.T) {
 
 func TestObserveBuiltinsMatchIsUpToDate(t *testing.T) {
 	e, _ := agentExternal(t, func(w http.ResponseWriter, r *http.Request) {
-		_, _ = io.WriteString(w, `{"id":"a1","name":"reviewer","model":"m1","instructions":"review things","description":"","mcp_servers":[],"addons":[],"collections":["docs"],"skills":[],"network":"off","builtins":{"spend":true}}`)
+		_, _ = io.WriteString(w, `{"id":"a1","name":"reviewer","model":"m1","instructions":"review things","description":"","mcp_servers":[],"addons":[],"collections":["docs"],"skills":[],"network":"off","builtins":["act.spend","act.files"]}`)
 	})
 	cr := agentCR("reviewer")
 	meta.SetExternalName(cr, "a1")
-	cr.Spec.ForProvider.Builtins = agentv1beta1.AgentBuiltins{Spend: true}
+	cr.Spec.ForProvider.Builtins = []string{"act.files", "act.spend"}
 	obs, err := e.Observe(context.Background(), cr)
 	if err != nil {
 		t.Fatalf("Observe: %v", err)
 	}
 	if !obs.ResourceExists || !obs.ResourceUpToDate {
-		t.Errorf("observation = %+v, want existing and up to date", obs)
+		t.Errorf("observation = %+v, want existing and up to date (order-insensitive)", obs)
 	}
 }
 
-func TestObserveUnsetBuiltinsRevokesGrants(t *testing.T) {
+func TestObserveUnsetBuiltinsKeepsStored(t *testing.T) {
 	e, _ := agentExternal(t, func(w http.ResponseWriter, r *http.Request) {
-		_, _ = io.WriteString(w, `{"id":"a1","name":"reviewer","model":"m1","instructions":"review things","description":"","mcp_servers":[],"addons":[],"collections":["docs"],"skills":[],"network":"off","builtins":{"spend":true}}`)
+		_, _ = io.WriteString(w, `{"id":"a1","name":"reviewer","model":"m1","instructions":"review things","description":"","mcp_servers":[],"addons":[],"collections":["docs"],"skills":[],"network":"off","builtins":["act.spend"]}`)
 	})
 	cr := agentCR("reviewer")
 	meta.SetExternalName(cr, "a1")
@@ -386,8 +386,8 @@ func TestObserveUnsetBuiltinsRevokesGrants(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Observe: %v", err)
 	}
-	if !obs.ResourceExists || obs.ResourceUpToDate {
-		t.Errorf("observation = %+v, want existing but not up to date (unset means no grants)", obs)
+	if !obs.ResourceExists || !obs.ResourceUpToDate {
+		t.Errorf("observation = %+v, want existing and up to date (unset keeps stored)", obs)
 	}
 }
 
@@ -400,15 +400,33 @@ func TestCreateSendsBuiltins(t *testing.T) {
 		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 			t.Fatalf("decode body: %v", err)
 		}
-		builtins, ok := body["builtins"].(map[string]any)
-		if !ok || builtins["spend"] != true || len(builtins) != 1 {
-			t.Errorf("builtins = %v, want {spend: true}", body["builtins"])
+		builtins, ok := body["builtins"].([]any)
+		if !ok || len(builtins) != 1 || builtins[0] != "act.spend" {
+			t.Errorf("builtins = %v, want [\"act.spend\"]", body["builtins"])
 		}
 		w.WriteHeader(http.StatusCreated)
 		_, _ = io.WriteString(w, `{"id":"a9","name":"reviewer"}`)
 	})
 	cr := agentCR("reviewer")
-	cr.Spec.ForProvider.Builtins = agentv1beta1.AgentBuiltins{Spend: true}
+	cr.Spec.ForProvider.Builtins = []string{"act.spend"}
+	if _, err := e.Create(context.Background(), cr); err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+}
+
+func TestCreateOmitsUnsetBuiltins(t *testing.T) {
+	e, _ := agentExternal(t, func(w http.ResponseWriter, r *http.Request) {
+		var body map[string]any
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			t.Fatalf("decode body: %v", err)
+		}
+		if _, ok := body["builtins"]; ok {
+			t.Errorf("builtins = %v, want omitted", body["builtins"])
+		}
+		w.WriteHeader(http.StatusCreated)
+		_, _ = io.WriteString(w, `{"id":"a9","name":"reviewer"}`)
+	})
+	cr := agentCR("reviewer")
 	if _, err := e.Create(context.Background(), cr); err != nil {
 		t.Fatalf("Create: %v", err)
 	}
@@ -423,15 +441,15 @@ func TestUpdateSendsBuiltins(t *testing.T) {
 		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 			t.Fatalf("decode body: %v", err)
 		}
-		builtins, ok := body["builtins"].(map[string]any)
-		if !ok || builtins["spend"] != true || len(builtins) != 1 {
-			t.Errorf("builtins = %v, want {spend: true}", body["builtins"])
+		builtins, ok := body["builtins"].([]any)
+		if !ok || len(builtins) != 1 || builtins[0] != "act.spend" {
+			t.Errorf("builtins = %v, want [\"act.spend\"]", body["builtins"])
 		}
 		_, _ = io.WriteString(w, matchingAgentJSON)
 	})
 	cr := agentCR("reviewer")
 	meta.SetExternalName(cr, "a1")
-	cr.Spec.ForProvider.Builtins = agentv1beta1.AgentBuiltins{Spend: true}
+	cr.Spec.ForProvider.Builtins = []string{"act.spend"}
 	if _, err := e.Update(context.Background(), cr); err != nil {
 		t.Fatalf("Update: %v", err)
 	}

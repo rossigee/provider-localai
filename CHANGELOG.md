@@ -9,11 +9,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Breaking:** `spec.forProvider.builtins` on `Agent` is now a list of grant
+  names (`["act.spend", "act.files", ...]`) end to end, matching LocalAI.
+  Omit or leave empty to leave LocalAI's stored grants alone; a non-empty list
+  replaces the agent's full grant set. Requires `localai-client` v0.11.1.
 - `VERSION` tracks the released image again (`v0.15.1`), so `scripts/release.sh` validates the version being tagged instead of being bypassed by a manual tag.
 - `crossplane-runtime/v2` is pinned to the `rossigee` fork's `v2.5.0-dev-5` series, matching the platform standard.
 
 ### Fixed
 
+- Agent writes no longer send builtins as a boolean object (`{files, addons,
+  send, spend}`), which LocalAI rejected with `400 the body is not valid JSON`
+  and which broke Observe decoding for every agent since v0.15.3.
 - Memory leak: controllers were building new LocalAI HTTP transports, TLS CA pools and raw clients on every reconcile of every managed resource, while `Disconnect` was a no-op. Idle connections and their goroutines accumulated until the provider pod was OOMKilled. Clients are now cached per ProviderConfig and reused for the lifetime of the process.
 - `Project` managed resource: when a slug-valued external-name yields a 404 from LocalAI's UUID-only lookup, `Observe` now falls back to a name lookup and adopts the existing project's real UUID, instead of treating the project as absent and creating a duplicate on every reconcile.
 - `Project` managed resource: `Observe` now compares new-chat tool defaults and always-on attached lists (order-insensitively), so GitOps-only edits to those lists reconcile instead of being silently ignored.
