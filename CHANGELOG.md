@@ -27,6 +27,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `MailConnection` managed resource (`mailconnection.localai.m.crossplane.io/v1beta1`): manages a LocalAI Mail add-on connector binding — mailbox address, IMAP/SMTP endpoints, write mode (`off|propose|auto`), enabled flag and optional folder allowlist — as a managed resource. The password is read from a referenced Secret (never logged, never in status); the SHA-256 of the applied credential is stored in `status.atProvider.credentialHash` so secret rotations trigger a re-apply while the value itself never leaves the cluster. The binding belongs to the identity behind the ProviderConfig's API key; grant it to other users' agents in the UI. Set the `localai.crossplane.io/test: <rfc3339>` annotation to run the connector's authentication test (IMAP+SMTP login) and record the outcome in `status.atProvider.lastTestResult`.
+
+
 - `Settings` managed resource: instance, runtime and page settings that were
   previously rejected are now accepted:
   - Branding: `instance_name`, `instance_tagline`, `logo_file`,
