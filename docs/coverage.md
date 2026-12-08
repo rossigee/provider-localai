@@ -55,6 +55,7 @@ e.g. numeric strings there):
 | `home_page_area_enabled` | boolean | must be JSON `true`/`false` |
 | `shared_pages_enabled` | boolean | must be JSON `true`/`false` |
 | `user_page_shares_enabled` | boolean | must be JSON `true`/`false` |
+| `mcp_connectors_allow_private` | boolean | must be JSON `true`/`false`; deliberate opt-in so chat MCP connectors can reach private/internal addresses (defaults false in LocalAI — pair with network policies) |
 | `memory_reclaimer_threshold` | number | 0.0–1.0 fraction |
 | `tracing_max_items` | integer | non-negative |
 | `tracing_max_body_bytes` | integer | non-negative |
@@ -93,7 +94,7 @@ they control credentials, reach remote hosts, or gate tools:
 
 - `api_keys`, `csrf`, `cors`, `cors_allow_origins` — authentication / cross-origin access
 - `galleries`, `autoload_*` — make LocalAI fetch remote content
-- `p2p_*`, `federated`, `mcp_connectors_allow_private` — open a network
+- `p2p_*`, `federated` — open a network
 - `chats_*` (other than the two above), `client_jobs_allow_all_tools` — enable tools
 
 If you need one of these exposed, file an issue and the maintainer can add it to

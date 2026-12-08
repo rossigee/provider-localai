@@ -26,6 +26,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Docs: `mcp_connectors_allow_private` is documented as an admitted Settings
+  bool key (matching the controller allow-list), not as an excluded network key.
+- Agent `Builtins` DeepCopy preserves unset (`nil`) instead of turning it into
+  an empty slice, matching omit/empty leave-stored semantics.
 - `MailConnection` create/update no longer send `enabled` (or `agent_id`) to
   LocalAI. Mail is a tool-only connector kind; LocalAI refuses `enabled` with
   `400 a tool-only connection does not listen`. Spec `enabled` is ignored;

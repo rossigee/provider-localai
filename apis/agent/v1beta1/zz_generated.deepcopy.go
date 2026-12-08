@@ -77,7 +77,10 @@ func (in *AgentSpec) DeepCopyInto(out *AgentSpec) {
 	out.ForProvider.Collections = append([]string(nil), in.ForProvider.Collections...)
 	out.ForProvider.MCPServers = append([]string(nil), in.ForProvider.MCPServers...)
 	out.ForProvider.Addons = append([]string(nil), in.ForProvider.Addons...)
-	out.ForProvider.Builtins = append([]string(nil), in.ForProvider.Builtins...)
+	// Preserve nil vs empty: omit/empty builtins leave LocalAI grants alone.
+	if in.ForProvider.Builtins != nil {
+		out.ForProvider.Builtins = append([]string(nil), in.ForProvider.Builtins...)
+	}
 	if in.ForProvider.Connections != nil {
 		out.ForProvider.Connections = make(map[string][]string, len(in.ForProvider.Connections))
 		for k, v := range in.ForProvider.Connections {
