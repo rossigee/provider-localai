@@ -192,7 +192,7 @@ func (e *external) Observe(ctx context.Context, mg resource.Managed) (managed.Ex
 		_, credHash, pwErr = credential(cr, password)
 	}
 
-	b, err := clients.GetConnector(ctx, e.raw, id)
+	b, err := clients.GetConnector(ctx, e.raw, id, cr.Spec.ForProvider.Owner)
 	if err != nil {
 		if isNotFound(err) {
 			return managed.ExternalObservation{ResourceExists: false}, nil
@@ -233,7 +233,7 @@ func (e *external) maybeTest(ctx context.Context, cr *mailconnectionv1beta1.Mail
 		return
 	}
 	cr.Status.AtProvider.LastTestTriggeredAt = want
-	if _, err := clients.TestConnector(ctx, e.raw, id); err != nil {
+	if _, err := clients.TestConnector(ctx, e.raw, id, cr.Spec.ForProvider.Owner); err != nil {
 		cr.Status.AtProvider.LastTestResult = "error: " + truncate(err.Error(), 200)
 		return
 	}
@@ -263,6 +263,7 @@ func (e *external) Create(ctx context.Context, mg resource.Managed) (managed.Ext
 		Kind:      mailKind,
 		Token:     token,
 		WriteMode: desiredWriteMode(p),
+		Owner:     p.Owner,
 	})
 	if err != nil {
 		if !clients.IsConflict(err) {
@@ -270,7 +271,7 @@ func (e *external) Create(ctx context.Context, mg resource.Managed) (managed.Ext
 		}
 		// A binding with the same name exists. Adopt it when it is a mail
 		// binding, then let the next reconcile push any spec drift.
-		existing, lerr := clients.LookupConnectorByName(ctx, e.raw, mailKind, p.Name)
+		existing, lerr := clients.LookupConnectorByName(ctx, e.raw, mailKind, p.Name, p.Owner)
 		if lerr != nil {
 			return managed.ExternalCreation{}, errors.Wrap(lerr, errCreateConnection)
 		}
@@ -308,6 +309,7 @@ func (e *external) Update(ctx context.Context, mg resource.Managed) (managed.Ext
 		Name:      p.Name,
 		WriteMode: desiredWriteMode(p),
 		Token:     token,
+		Owner:     p.Owner,
 	}); err != nil {
 		return managed.ExternalUpdate{}, errors.Wrap(err, errUpdateConnection)
 	}
@@ -321,7 +323,7 @@ func (e *external) Delete(ctx context.Context, mg resource.Managed) (managed.Ext
 	if id == "" {
 		return managed.ExternalDelete{}, nil
 	}
-	if err := clients.DeleteConnector(ctx, e.raw, id); err != nil {
+	if err := clients.DeleteConnector(ctx, e.raw, id, cr.Spec.ForProvider.Owner); err != nil {
 		return managed.ExternalDelete{}, errors.Wrap(err, errDeleteConnection)
 	}
 	return managed.ExternalDelete{}, nil

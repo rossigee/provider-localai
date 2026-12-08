@@ -34,6 +34,7 @@ type fakeLocalAI struct {
 	putBodys  []map[string]any
 	testCalls int
 	failPUT   bool
+	queries   []string
 }
 
 func newFakeLocalAI() *fakeLocalAI {
@@ -45,6 +46,7 @@ func (f *fakeLocalAI) handler() http.Handler {
 	mux.HandleFunc("/api/chats/connectors", func(w http.ResponseWriter, r *http.Request) {
 		f.mu.Lock()
 		defer f.mu.Unlock()
+		f.queries = append(f.queries, r.URL.RawQuery)
 		switch r.Method {
 		case http.MethodGet:
 			list := make([]map[string]any, 0, len(f.bindings))
@@ -83,6 +85,7 @@ func (f *fakeLocalAI) handler() http.Handler {
 		id := strings.TrimPrefix(r.URL.Path, "/api/chats/connectors/")
 		f.mu.Lock()
 		defer f.mu.Unlock()
+		f.queries = append(f.queries, r.URL.RawQuery)
 		if strings.HasSuffix(id, "/test") {
 			realID := strings.TrimSuffix(id, "/test")
 			if _, ok := f.bindings[realID]; !ok {
@@ -454,5 +457,63 @@ func TestTestAnnotationTriggersConnectorTest(t *testing.T) {
 	}
 	if cr.Status.AtProvider.LastTestTriggeredAt != "2026-12-07T00:00:00Z" {
 		t.Fatalf("LastTestTriggeredAt = %q", cr.Status.AtProvider.LastTestTriggeredAt)
+	}
+}
+
+func TestOwnerImpersonationSentOnConnectorCalls(t *testing.T) {
+	fs := newFakeLocalAI()
+	srv := httptest.NewServer(fs.handler())
+	defer srv.Close()
+	kb := newKube(t, passwordSecret("s3cret"))
+	e := newExternal(t, srv, kb)
+
+	cr := newCR()
+	cr.Spec.ForProvider.Owner = "user-123"
+	if _, err := e.Create(context.Background(), cr); err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+	fs.mu.Lock()
+	queries := append([]string(nil), fs.queries...)
+	fs.mu.Unlock()
+	for i, q := range queries {
+		if !strings.Contains(q, "user_id=user-123") {
+			t.Errorf("request %d query %q missing user_id=user-123", i, q)
+		}
+	}
+
+	fs.mu.Lock()
+	fs.queries = nil
+	fs.mu.Unlock()
+	o, err := e.Observe(context.Background(), cr)
+	if err != nil {
+		t.Fatalf("Observe: %v", err)
+	}
+	if !o.ResourceExists {
+		t.Fatal("expected the binding to exist for the owner")
+	}
+	fs.mu.Lock()
+	defer fs.mu.Unlock()
+	for i, q := range fs.queries {
+		if !strings.Contains(q, "user_id=user-123") {
+			t.Errorf("observe request %d query %q missing user_id=user-123", i, q)
+		}
+	}
+}
+
+func TestNoOwnerSendsNoUserIDParam(t *testing.T) {
+	fs := newFakeLocalAI()
+	srv := httptest.NewServer(fs.handler())
+	defer srv.Close()
+	kb := newKube(t, passwordSecret("s3cret"))
+	e := newExternal(t, srv, kb)
+
+	cr := newCR()
+	if _, err := e.Create(context.Background(), cr); err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+	for i, q := range fs.queries {
+		if q != "" {
+			t.Errorf("request %d unexpectedly has query %q", i, q)
+		}
 	}
 }
