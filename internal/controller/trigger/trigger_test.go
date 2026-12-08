@@ -35,15 +35,11 @@ func triggerExternal(t *testing.T, h http.HandlerFunc) *external {
 	srv := httptest.NewServer(h)
 	t.Cleanup(srv.Close)
 	cfg := laiclient.Config{BaseURL: srv.URL, APIKey: "k"}
-	c, err := laiclient.New(context.Background(), cfg)
-	if err != nil {
-		t.Fatalf("New: %v", err)
-	}
 	hc, err := clients.NewLocalAIHTTPClient(context.Background(), cfg)
 	if err != nil {
 		t.Fatalf("NewLocalAIHTTPClient: %v", err)
 	}
-	return &external{client: c, cfg: cfg, httpClient: hc}
+	return &external{cfg: cfg, httpClient: hc}
 }
 
 const matchingTrigger = `{"id":"tr1","name":"digest","prompt":"Summarise the inbox","kind":"schedule","schedule":"daily 08:00","enabled":true,"summary":"daily 08:00"}`
@@ -266,5 +262,64 @@ func TestDeleteToleratesMissingTrigger(t *testing.T) {
 	meta.SetExternalName(cr, "tr1")
 	if _, err := e.Delete(context.Background(), cr); err != nil {
 		t.Fatalf("Delete of a missing trigger returned %v, want nil", err)
+	}
+}
+
+func TestOwnerIsSentOnEveryCall(t *testing.T) {
+	const owner = "u1"
+	check := func(t *testing.T, r *http.Request, wantPath string) {
+		t.Helper()
+		if r.URL.Path != wantPath {
+			t.Errorf("path = %s, want %s", r.URL.Path, wantPath)
+		}
+		if got := r.URL.Query().Get("user_id"); got != owner {
+			t.Errorf("user_id = %q, want %q", got, owner)
+		}
+	}
+	e := triggerExternal(t, func(w http.ResponseWriter, r *http.Request) {
+		switch r.Method {
+		case http.MethodGet:
+			check(t, r, "/api/chats/triggers/tr1")
+			_, _ = io.WriteString(w, matchingTrigger)
+		case http.MethodPost:
+			check(t, r, "/api/chats/triggers")
+			w.WriteHeader(http.StatusCreated)
+			_, _ = io.WriteString(w, `{"id":"tr9","enabled":true}`)
+		case http.MethodPut:
+			check(t, r, "/api/chats/triggers/tr1")
+			_, _ = io.WriteString(w, `{"id":"tr1","enabled":true}`)
+		case http.MethodDelete:
+			check(t, r, "/api/chats/triggers/tr1")
+			w.WriteHeader(http.StatusNoContent)
+		}
+	})
+	cr := triggerCR()
+	cr.Spec.ForProvider.Owner = owner
+	meta.SetExternalName(cr, "tr1")
+	if _, err := e.Observe(context.Background(), cr); err != nil {
+		t.Fatalf("Observe: %v", err)
+	}
+	if _, err := e.Update(context.Background(), cr); err != nil {
+		t.Fatalf("Update: %v", err)
+	}
+	if _, err := e.Delete(context.Background(), cr); err != nil {
+		t.Fatalf("Delete: %v", err)
+	}
+	if _, err := e.Create(context.Background(), cr); err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+}
+
+func TestNoOwnerKeepsTheCallerIdentity(t *testing.T) {
+	e := triggerExternal(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.RawQuery != "" {
+			t.Errorf("query = %q, want none without an owner", r.URL.RawQuery)
+		}
+		_, _ = io.WriteString(w, matchingTrigger)
+	})
+	cr := triggerCR()
+	meta.SetExternalName(cr, "tr1")
+	if _, err := e.Observe(context.Background(), cr); err != nil {
+		t.Fatalf("Observe: %v", err)
 	}
 }
