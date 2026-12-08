@@ -85,6 +85,14 @@ type MailConnectionParameters struct {
 	// +optional
 	WriteMode string `json:"writeMode,omitempty"`
 
+	// Owner is the LocalAI user id the binding belongs to. Set it to the
+	// owner of the agents that use the connection: the add-on requires the
+	// connection and the agent to share an owner, and the provider then acts
+	// as that user (?user_id=) when it manages the binding. Empty creates the
+	// binding as the identity behind the ProviderConfig's API key.
+	// +optional
+	Owner string `json:"owner,omitempty"`
+
 	// Enabled is ignored. Mail is a tool-only LocalAI connection kind: the
 	// server refuses enabled (and accept_any) with 400 "a tool-only connection
 	// does not listen". The field is retained so existing manifests stay
