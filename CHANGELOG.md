@@ -7,6 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.20.0] - 2026-12-08
+
+### Added
+
+- `MailConnection` gains `spec.forProvider.owner`: the LocalAI user id the binding belongs to. When set, every connectors call (create/update/delete/get/test) sends `user_id=<owner>`, so the add-on authorizes the request as that user instead of the identity behind the ProviderConfig's API key, and the binding is owned by that user. Required when the provider runs as a service account without add-on access and agents are human-owned: the add-on requires the connection and the agent to share an owner. Empty keeps the previous behavior (binding owned by the API-key identity). The controller test suite covers the impersonation path.
+
+## [0.19.1] - 2026-12-08
+
+### Fixed
+
+- Docs: `mcp_connectors_allow_private` is documented as an admitted Settings
+  bool key (matching the controller allow-list), not as an excluded network key.
+- Agent `Builtins` DeepCopy preserves unset (`nil`) instead of turning it into
+  an empty slice, matching omit/empty leave-stored semantics.
+
+## [0.19.0] - 2026-12-07
+
+_Consolidated from the "Unreleased" section, which had not been updated since v0.13.1; the entries below shipped across v0.14.x–v0.19.0 (releases were cut without per-version changelog updates)._
+
 ### Added
 
 - `Agent` `spec.forProvider.connections`: map of add-on ID → connector binding
@@ -26,10 +45,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- Docs: `mcp_connectors_allow_private` is documented as an admitted Settings
-  bool key (matching the controller allow-list), not as an excluded network key.
-- Agent `Builtins` DeepCopy preserves unset (`nil`) instead of turning it into
-  an empty slice, matching omit/empty leave-stored semantics.
 - `MailConnection` create/update no longer send `enabled` (or `agent_id`) to
   LocalAI. Mail is a tool-only connector kind; LocalAI refuses `enabled` with
   `400 a tool-only connection does not listen`. Spec `enabled` is ignored;
