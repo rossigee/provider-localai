@@ -43,3 +43,5 @@ kubeconfig
 __debug*
 # Cache directories
 .cache/
+# CI Go compile scratch (disk-backed; runners use tmpfs /tmp)
+.ci-tmp/

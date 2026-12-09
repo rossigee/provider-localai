@@ -53,12 +53,22 @@ type TriggerParameters struct {
 	// read only.
 	// +optional
 	Acts []string `json:"acts,omitempty"`
+
+	// Owner is the LocalAI user id the trigger belongs to. Set it to the
+	// person who should own the trigger's runs: the provider then acts as
+	// that user (?user_id=) when it manages the trigger, and the runs and the
+	// chats they start belong to that user instead of the identity behind the
+	// ProviderConfig's API key. Empty keeps the previous behavior.
+	// +optional
+	Owner string `json:"owner,omitempty"`
 }
 
 // TriggerObservation is the state LocalAI reports for the trigger.
 type TriggerObservation struct {
 	// ID is the LocalAI identifier of the trigger. It is also the external name.
 	ID string `json:"id,omitempty"`
+	// Owner is the LocalAI user id the trigger belongs to, as set in the spec.
+	Owner string `json:"owner,omitempty"`
 }
 
 // TriggerSpec is the desired state of a Trigger.

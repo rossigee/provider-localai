@@ -76,16 +76,29 @@ func (c *connector) Connect(ctx context.Context, mg resource.Managed) (managed.E
 	if err != nil {
 		return nil, err
 	}
-	return &external{client: cs.LocalAI, cfg: cfg, httpClient: cs.HTTP}, nil
+	return &external{cfg: cfg, httpClient: cs.HTTP}, nil
 }
 
 type external struct {
-	client     *laiclient.Client
 	cfg        laiclient.Config
 	httpClient *http.Client
 }
 
 func (e *external) Disconnect(_ context.Context) error { return nil }
+
+// withOwner appends the owner impersonation, the same ?user_id= the Agent and
+// MailConnection controllers send. An empty owner keeps the path as it is, so
+// the ProviderConfig identity acts.
+func withOwner(path, owner string) string {
+	if owner == "" {
+		return path
+	}
+	sep := "?"
+	if strings.Contains(path, "?") {
+		sep = "&"
+	}
+	return path + sep + "user_id=" + url.QueryEscape(owner)
+}
 
 // triggerBody is the body LocalAI expects for create and replace. It embeds
 // the client library's type and adds acts, which localai-client v0.8.0 does not
@@ -149,9 +162,9 @@ func (e *external) do(ctx context.Context, method, path string, body, out any) e
 	return nil
 }
 
-func (e *external) get(ctx context.Context, id string) (*triggerState, error) {
+func (e *external) get(ctx context.Context, id, owner string) (*triggerState, error) {
 	var t triggerState
-	if err := e.do(ctx, http.MethodGet, "/api/chats/triggers/"+url.PathEscape(id), nil, &t); err != nil {
+	if err := e.do(ctx, http.MethodGet, withOwner("/api/chats/triggers/"+url.PathEscape(id), owner), nil, &t); err != nil {
 		return nil, err
 	}
 	return &t, nil
@@ -165,7 +178,7 @@ func (e *external) Observe(ctx context.Context, mg resource.Managed) (managed.Ex
 	if id == "" {
 		return managed.ExternalObservation{ResourceExists: false}, nil
 	}
-	t, err := e.get(ctx, id)
+	t, err := e.get(ctx, id, cr.Spec.ForProvider.Owner)
 	if err != nil {
 		if laiclient.IsNotFound(err) {
 			return managed.ExternalObservation{ResourceExists: false}, nil
@@ -173,6 +186,7 @@ func (e *external) Observe(ctx context.Context, mg resource.Managed) (managed.Ex
 		return managed.ExternalObservation{}, errors.Wrap(err, errGetTrigger)
 	}
 	cr.Status.AtProvider.ID = t.ID
+	cr.Status.AtProvider.Owner = cr.Spec.ForProvider.Owner
 	cr.Status.SetConditions(xpv1.Available())
 	return managed.ExternalObservation{
 		ResourceExists:   true,
@@ -252,7 +266,7 @@ func triggerWrite(cr *triggerv1beta1.Trigger) triggerBody {
 func (e *external) Create(ctx context.Context, mg resource.Managed) (managed.ExternalCreation, error) {
 	cr := mg.(*triggerv1beta1.Trigger)
 	var t triggerState
-	if err := e.do(ctx, http.MethodPost, "/api/chats/triggers", triggerWrite(cr), &t); err != nil {
+	if err := e.do(ctx, http.MethodPost, withOwner("/api/chats/triggers", cr.Spec.ForProvider.Owner), triggerWrite(cr), &t); err != nil {
 		return managed.ExternalCreation{}, errors.Wrap(err, errCreateTrigger)
 	}
 	meta.SetExternalName(cr, t.ID)
@@ -264,7 +278,7 @@ func (e *external) Create(ctx context.Context, mg resource.Managed) (managed.Ext
 // trigger, so the full desired state is sent.
 func (e *external) Update(ctx context.Context, mg resource.Managed) (managed.ExternalUpdate, error) {
 	cr := mg.(*triggerv1beta1.Trigger)
-	path := "/api/chats/triggers/" + url.PathEscape(meta.GetExternalName(cr))
+	path := withOwner("/api/chats/triggers/"+url.PathEscape(meta.GetExternalName(cr)), cr.Spec.ForProvider.Owner)
 	if err := e.do(ctx, http.MethodPut, path, triggerWrite(cr), nil); err != nil {
 		return managed.ExternalUpdate{}, errors.Wrap(err, errUpdateTrigger)
 	}
@@ -278,7 +292,8 @@ func (e *external) Delete(ctx context.Context, mg resource.Managed) (managed.Ext
 	if id == "" {
 		return managed.ExternalDelete{}, nil
 	}
-	if err := e.client.DeleteTrigger(ctx, id); err != nil && !laiclient.IsNotFound(err) {
+	err := e.do(ctx, http.MethodDelete, withOwner("/api/chats/triggers/"+url.PathEscape(id), cr.Spec.ForProvider.Owner), nil, nil)
+	if err != nil && !laiclient.IsNotFound(err) {
 		return managed.ExternalDelete{}, errors.Wrap(err, errDeleteTrigger)
 	}
 	return managed.ExternalDelete{}, nil

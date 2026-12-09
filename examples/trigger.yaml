@@ -1,0 +1,26 @@
+# A scheduled LocalAI chat trigger managed with GitOps semantics.
+# Without owner, the trigger belongs to the ProviderConfig API-key identity.
+# Set owner to a LocalAI user id so runs/chats belong to that person instead
+# (every API call then carries ?user_id=<owner>).
+apiVersion: trigger.localai.m.crossplane.io/v1beta1
+kind: Trigger
+metadata:
+  name: example-daily-brief
+  namespace: crossplane-system
+spec:
+  forProvider:
+    name: example-daily-brief
+    kind: schedule
+    prompt: Summarise overnight alerts for the on-call.
+    schedule: "daily 08:00"
+    timeZone: Asia/Bangkok
+    # Optional: LocalAI ID of the saved agent the trigger runs as.
+    # agentId: abddc961c77611487b54aa22
+    # Optional: model when not running as an agent.
+    # model: gpt-4o-mini
+    # Optional: act.files, act.addons, act.send, act.spend. Empty list = read-only.
+    # acts: [act.spend]
+    # Optional: LocalAI user id the trigger (and its runs) belong to.
+    # owner: 00000000-0000-0000-0000-000000000000
+  providerConfigRef:
+    name: localai

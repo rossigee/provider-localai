@@ -90,6 +90,14 @@ spec:
                   name:
                     description: Name is the trigger's display name.
                     type: string
+                  owner:
+                    description: |-
+                      Owner is the LocalAI user id the trigger belongs to. Set it to the
+                      person who should own the trigger's runs: the provider then acts as
+                      that user (?user_id=) when it manages the trigger, and the runs and the
+                      chats they start belong to that user instead of the identity behind the
+                      ProviderConfig's API key. Empty keeps the previous behavior.
+                    type: string
                   prompt:
                     description: Prompt is the prompt the trigger runs.
                     type: string
@@ -174,6 +182,10 @@ spec:
                   id:
                     description: ID is the LocalAI identifier of the trigger. It is
                       also the external name.
+                    type: string
+                  owner:
+                    description: Owner is the LocalAI user id the trigger belongs
+                      to, as set in the spec.
                     type: string
                 type: object
               conditions:

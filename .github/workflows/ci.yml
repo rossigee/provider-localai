@@ -41,6 +41,14 @@ jobs:
           token: ${{ github.token }}
           submodules: true
 
+      # Self-hosted runners mount /tmp as ~4G tmpfs; Go's compile scratch for
+      # cmd/provider overflows it under concurrent jobs. Keep scratch on disk.
+      - name: Use disk-backed temp for Go
+        run: |
+          mkdir -p "${GITHUB_WORKSPACE}/.ci-tmp"
+          echo "TMPDIR=${GITHUB_WORKSPACE}/.ci-tmp" >> "$GITHUB_ENV"
+          echo "GOTMPDIR=${GITHUB_WORKSPACE}/.ci-tmp" >> "$GITHUB_ENV"
+
       - name: Setup Go
         uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7
         with:
@@ -60,6 +68,12 @@ jobs:
         with:
           token: ${{ github.token }}
           submodules: true
+
+      - name: Use disk-backed temp for Go
+        run: |
+          mkdir -p "${GITHUB_WORKSPACE}/.ci-tmp"
+          echo "TMPDIR=${GITHUB_WORKSPACE}/.ci-tmp" >> "$GITHUB_ENV"
+          echo "GOTMPDIR=${GITHUB_WORKSPACE}/.ci-tmp" >> "$GITHUB_ENV"
 
       - name: Setup Go
         uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7
@@ -87,6 +101,12 @@ jobs:
           token: ${{ github.token }}
           submodules: true
           fetch-depth: 0
+
+      - name: Use disk-backed temp for Go
+        run: |
+          mkdir -p "${GITHUB_WORKSPACE}/.ci-tmp"
+          echo "TMPDIR=${GITHUB_WORKSPACE}/.ci-tmp" >> "$GITHUB_ENV"
+          echo "GOTMPDIR=${GITHUB_WORKSPACE}/.ci-tmp" >> "$GITHUB_ENV"
 
       - name: Setup Go
         uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7
@@ -118,6 +138,12 @@ jobs:
           token: ${{ github.token }}
           submodules: true
 
+      - name: Use disk-backed temp for Go
+        run: |
+          mkdir -p "${GITHUB_WORKSPACE}/.ci-tmp"
+          echo "TMPDIR=${GITHUB_WORKSPACE}/.ci-tmp" >> "$GITHUB_ENV"
+          echo "GOTMPDIR=${GITHUB_WORKSPACE}/.ci-tmp" >> "$GITHUB_ENV"
+
       - name: Setup Go
         uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7
         with:
@@ -131,27 +157,27 @@ jobs:
           cp go.mod go.mod.bak && cp go.sum go.sum.bak
           GOWORK=$(mktemp -d)/go.work && echo "go 1.24" > $GOWORK && GOWORK=$GOWORK go install golang.org/x/vuln/cmd/govulncheck@v1.5.0 || { GOWORK_DIR=$(dirname $GOWORK); rm -f $GOWORK 2>/dev/null; rmdir $GOWORK_DIR 2>/dev/null; mv go.mod.bak go.mod 2>/dev/null; mv go.sum.bak go.sum 2>/dev/null; exit 1; }
           set +e
-          "$(go env GOPATH)/bin/govulncheck" ./... > /tmp/govulncheck.out 2>&1
+          "$(go env GOPATH)/bin/govulncheck" ./... > "${TMPDIR}/govulncheck.out" 2>&1
           VULN_RC=$?
           set -e
           mv go.mod.bak go.mod && mv go.sum.bak go.sum
           # govulncheck exits 3 when it reports vulnerabilities; any other non-zero exit is a scanner failure.
           if [ "$VULN_RC" -ne 0 ] && [ "$VULN_RC" -ne 3 ]; then
-            echo "govulncheck failed with exit code $VULN_RC"; cat /tmp/govulncheck.out; rm -f /tmp/govulncheck.out; exit "$VULN_RC"
+            echo "govulncheck failed with exit code $VULN_RC"; cat "${TMPDIR}/govulncheck.out"; rm -f "${TMPDIR}/govulncheck.out"; exit "$VULN_RC"
           fi
-          if grep -q "^Vulnerability #" /tmp/govulncheck.out; then
-            FIXED=$(grep -c "Fixed in: N/A" /tmp/govulncheck.out || true)
-            TOTAL=$(grep -c "^Vulnerability #" /tmp/govulncheck.out || true)
+          if grep -q "^Vulnerability #" "${TMPDIR}/govulncheck.out"; then
+            FIXED=$(grep -c "Fixed in: N/A" "${TMPDIR}/govulncheck.out" || true)
+            TOTAL=$(grep -c "^Vulnerability #" "${TMPDIR}/govulncheck.out" || true)
             if [ "$FIXED" -lt "$TOTAL" ]; then
               echo "govulncheck: $TOTAL vulnerabilities found ($FIXED unfixable, $((TOTAL - FIXED)) fixable)"
-              rm -f /tmp/govulncheck.out; exit 1
+              rm -f "${TMPDIR}/govulncheck.out"; exit 1
             else
               echo "govulncheck: $TOTAL unfixable vulnerabilities (no fix available), ignoring"
             fi
           else
             echo "No vulnerabilities found."
           fi
-          rm -f /tmp/govulncheck.out
+          rm -f "${TMPDIR}/govulncheck.out"
           GOWORK_DIR=$(dirname $GOWORK); rm -f $GOWORK 2>/dev/null; rmdir $GOWORK_DIR 2>/dev/null
 
       - name: Run Gosec Security Scanner
@@ -189,6 +215,12 @@ jobs:
         with:
           fetch-depth: 0
           submodules: true
+
+      - name: Use disk-backed temp for Go
+        run: |
+          mkdir -p "${GITHUB_WORKSPACE}/.ci-tmp"
+          echo "TMPDIR=${GITHUB_WORKSPACE}/.ci-tmp" >> "$GITHUB_ENV"
+          echo "GOTMPDIR=${GITHUB_WORKSPACE}/.ci-tmp" >> "$GITHUB_ENV"
 
       - name: Setup Go
         uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7
