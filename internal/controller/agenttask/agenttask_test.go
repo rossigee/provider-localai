@@ -5,6 +5,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/crossplane/crossplane-runtime/v2/pkg/meta"
@@ -142,5 +143,57 @@ func TestDeleteToleratesMissingTask(t *testing.T) {
 	meta.SetExternalName(cr, "t1")
 	if _, err := e.Delete(context.Background(), cr); err != nil {
 		t.Fatalf("Delete of a missing task returned %v, want nil", err)
+	}
+}
+
+func TestOwnerImpersonationSentOnTaskCalls(t *testing.T) {
+	var got []string
+	e := taskExternal(t, func(w http.ResponseWriter, r *http.Request) {
+		got = append(got, r.Method+" "+r.URL.RawQuery)
+		switch r.Method {
+		case http.MethodPost:
+			w.WriteHeader(http.StatusCreated)
+			_, _ = io.WriteString(w, `{"id":"t9"}`)
+		case http.MethodGet:
+			_, _ = io.WriteString(w, `{"id":"t9","owner":"user-123","name":"digest","model":"m1","prompt":"Summarise the inbox","enabled":true}`)
+		default:
+			_, _ = io.WriteString(w, `{"message":"ok"}`)
+		}
+	})
+	cr := taskCR()
+	cr.Spec.ForProvider.Owner = "user-123"
+	if _, err := e.Create(context.Background(), cr); err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+	meta.SetExternalName(cr, "t9")
+	if _, err := e.Observe(context.Background(), cr); err != nil {
+		t.Fatalf("Observe: %v", err)
+	}
+	if _, err := e.Update(context.Background(), cr); err != nil {
+		t.Fatalf("Update: %v", err)
+	}
+	if _, err := e.Delete(context.Background(), cr); err != nil {
+		t.Fatalf("Delete: %v", err)
+	}
+	for i, q := range got {
+		if !strings.Contains(q, "user_id=user-123") {
+			t.Errorf("request %d %q missing user_id=user-123", i, q)
+		}
+	}
+	if cr.Status.AtProvider.Owner != "user-123" {
+		t.Errorf("status owner = %q, want user-123", cr.Status.AtProvider.Owner)
+	}
+}
+
+func TestNoOwnerSendsNoUserIDParam(t *testing.T) {
+	e := taskExternal(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.RawQuery != "" {
+			t.Errorf("query = %q, want empty without owner", r.URL.RawQuery)
+		}
+		w.WriteHeader(http.StatusCreated)
+		_, _ = io.WriteString(w, `{"id":"t9"}`)
+	})
+	if _, err := e.Create(context.Background(), taskCR()); err != nil {
+		t.Fatalf("Create: %v", err)
 	}
 }

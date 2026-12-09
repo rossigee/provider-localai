@@ -123,9 +123,12 @@ Deleting the resource deletes the trigger.
 ### Agent tasks
 
 An AgentTask is a saved LocalAI agent task. Its name, description, model, agent
-ID, prompt and enabled flag are managed; the provider reads them back and applies
-changes. The task's LocalAI ID is its external name. Deleting the resource deletes
-the task; its past jobs stay until LocalAI's retention passes.
+ID, prompt, enabled flag and optional `owner` are managed; the provider reads
+them back and applies changes. When `owner` is set, every LocalAI call carries
+`?user_id=<owner>` so the task belongs to that person instead of the
+ProviderConfig API-key identity. The task's LocalAI ID is its external name.
+Deleting the resource deletes the task; its past jobs stay until LocalAI's
+retention passes.
 
 Cron schedules, multimedia sources and webhooks are not managed. LocalAI rejects
 cron on a task (schedule a saved agent with a trigger instead), and webhook

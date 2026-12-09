@@ -80,6 +80,13 @@ spec:
                   name:
                     description: Name is the task's display name.
                     type: string
+                  owner:
+                    description: |-
+                      Owner is the LocalAI user id the task belongs to. Set it to the person
+                      who should own the task: the provider then acts as that user (?user_id=)
+                      when it manages the task. Empty keeps the previous behavior (task owned
+                      by the identity behind the ProviderConfig's API key).
+                    type: string
                   prompt:
                     description: Prompt is the template prompt. Parameters are written
                       as {{ .name }}.
@@ -156,6 +163,11 @@ spec:
                   id:
                     description: ID is the LocalAI identifier of the task. It is also
                       the external name.
+                    type: string
+                  owner:
+                    description: |-
+                      Owner is the LocalAI user id the task belongs to, as set in the spec
+                      (and as LocalAI reports when present).
                     type: string
                 type: object
               conditions:
