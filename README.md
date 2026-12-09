@@ -114,9 +114,11 @@ Backend options and gallery URLs are not managed.
 
 A Trigger is a LocalAI chat trigger: a prompt that runs on a schedule, through a
 saved agent or a model. The name, prompt, schedule kind and time, daily cap,
-agent, model and enabled flag are managed. The trigger's LocalAI ID is its
-external name. Only the `schedule` kind is managed. Deleting the resource deletes
-the trigger.
+agent, model, enabled flag and optional `owner` are managed. When `owner` is
+set, every LocalAI call carries `?user_id=<owner>` so the trigger and its runs
+belong to that person instead of the ProviderConfig API-key identity. The
+trigger's LocalAI ID is its external name. Only the `schedule` kind is managed.
+Deleting the resource deletes the trigger.
 
 ### Agent tasks
 
