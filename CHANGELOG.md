@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.20.3] - 2026-12-10
+
 ### Added
 
 - `Trigger` gains `spec.forProvider.owner`: when set, every trigger call (get/create/update/delete) sends `user_id=<owner>`, so GitOps triggers belong to a person instead of the ProviderConfig API-key identity. Empty keeps previous behavior. `status.atProvider.owner` echoes the spec.
