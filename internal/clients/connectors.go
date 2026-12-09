@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"strings"
 
 	laiclient "github.com/rossigee/localai-client/client"
 )
@@ -66,9 +67,9 @@ func connectorPath(path, userID string) string {
 	return path + "?user_id=" + url.QueryEscape(userID)
 }
 
-// CreateConnector creates a binding. A conflict error (another binding of the
-// same owner already uses Name) is returned as *laiclient.APIError with
-// StatusCode 409; callers should fall back to LookupConnectorByName.
+// CreateConnector creates a binding. A name-taken error (another binding of
+// the same owner already uses Name) is reported by IsNameTaken; callers
+// should fall back to LookupConnectorByName.
 func CreateConnector(ctx context.Context, raw *RawClient, in ConnectorWrite) (*Connector, error) {
 	var out Connector
 	if err := raw.Do(ctx, "POST", connectorPath(connectorsPath, in.Owner), connectorWrite{
@@ -160,4 +161,18 @@ func TestConnector(ctx context.Context, raw *RawClient, id, userID string) (map[
 func IsConflict(err error) bool {
 	var apiErr *laiclient.APIError
 	return errors.As(err, &apiErr) && apiErr.StatusCode == 409
+}
+
+// IsNameTaken reports whether err means another binding of the same owner
+// and add-on already uses the name: LocalAI answers a duplicate-name create
+// with 400 "you already have a connection named ...; choose another name"
+// (checkConnectionName), not 409. Callers adopt the existing binding by
+// name on either signal.
+func IsNameTaken(err error) bool {
+	if IsConflict(err) {
+		return true
+	}
+	var apiErr *laiclient.APIError
+	return errors.As(err, &apiErr) && apiErr.StatusCode == 400 &&
+		strings.Contains(apiErr.Body, "already have a connection named")
 }

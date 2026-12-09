@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Connector binding adoption on duplicate name: LocalAI answers a duplicate-name create with 400 "you already have a connection named …" (checkConnectionName), not 409, so `MailConnection`/`KubernetesConnection` adoption of a same-name binding made outside Crossplane never fired and creation failed instead. The shared clients package gains `IsNameTaken` (409 or the 400 duplicate-name message) and both controllers adopt on either signal.
+
 ## [0.20.1] - 2026-12-09
 
 ### Added
