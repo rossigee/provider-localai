@@ -105,8 +105,10 @@ func (f *fakeLocalAI) handler() http.Handler {
 			}
 			for _, b := range f.bindings {
 				if b["name"] == body["name"] {
-					w.WriteHeader(http.StatusConflict)
-					_, _ = fmt.Fprint(w, `{"error":{"message":"a connection with this name exists"}}`)
+					// LocalAI's checkConnectionName answers duplicates with
+					// 400, not 409.
+					w.WriteHeader(http.StatusBadRequest)
+					_, _ = fmt.Fprintf(w, `{"error":{"code":400,"message":"you already have a connection named %q for this add-on; choose another name"}}`, body["name"])
 					return
 				}
 			}

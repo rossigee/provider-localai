@@ -434,7 +434,7 @@ func (e *external) Create(ctx context.Context, mg resource.Managed) (managed.Ext
 	})
 	adopted := false
 	if err != nil {
-		if !clients.IsConflict(err) {
+		if !clients.IsNameTaken(err) {
 			return managed.ExternalCreation{}, errors.Wrap(err, errCreateConnection)
 		}
 		// A binding with the same name exists. Adopt it when it is a
