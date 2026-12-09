@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.20.1] - 2026-12-09
+
 ### Added
 
 - `KubernetesConnection` managed resource: a LocalAI Kubernetes add-on connector binding (one cluster context as a sealed kubeconfig) managed with GitOps semantics, mirroring `MailConnection`. `spec.forProvider.kubeconfigSecretRef` holds the kubeconfig (one context, all data embedded); the controller pins the context (`spec.forProvider.context`, else the kubeconfig's only or current one), derives the binding's resource (`<server>#context=<name>`, server normalized as the add-on keys clusters), and refuses kubeconfigs naming files, credential plugins, proxies or `insecure-skip-tls-verify`. Kubernetes is tool-only, so `enabled` is never sent. `spec.forProvider.owner` scopes the binding to an agent's owner via `?user_id=`, like `MailConnection`. A binding of the same name made outside Crossplane (e.g. in the UI) is adopted on create, but its stored credential is not trusted: with no hash recorded, the next reconcile reports drift and pushes the spec kubeconfig and resource. `status.atProvider.bindingId` is the ID agents name in their `connections.kubernetes` lists; `status.atProvider.server`/`context` report the pinned cluster. The shared connector client gains `resources` on writes and reads. The `localai.crossplane.io/test` annotation runs the connector test and records the outcome in status, as for mail.
