@@ -84,7 +84,7 @@ func (e *external) Observe(ctx context.Context, mg resource.Managed) (managed.Ex
 	if id == "" {
 		return managed.ExternalObservation{ResourceExists: false}, nil
 	}
-	t, err := e.client.GetAgentTask(ctx, id)
+	t, err := e.client.GetAgentTask(ctx, id, cr.Spec.ForProvider.Owner)
 	if err != nil {
 		if laiclient.IsNotFound(err) {
 			return managed.ExternalObservation{ResourceExists: false}, nil
@@ -92,6 +92,10 @@ func (e *external) Observe(ctx context.Context, mg resource.Managed) (managed.Ex
 		return managed.ExternalObservation{}, errors.Wrap(err, errGetAgentTask)
 	}
 	cr.Status.AtProvider.ID = t.ID
+	cr.Status.AtProvider.Owner = cr.Spec.ForProvider.Owner
+	if t.Owner != "" {
+		cr.Status.AtProvider.Owner = t.Owner
+	}
 	cr.Status.SetConditions(xpv1.Available())
 	return managed.ExternalObservation{
 		ResourceExists:   true,
@@ -134,12 +138,13 @@ func taskWrite(cr *taskv1beta1.AgentTask) laiclient.AgentTaskWrite {
 // Create saves the task and records its LocalAI ID as the external name.
 func (e *external) Create(ctx context.Context, mg resource.Managed) (managed.ExternalCreation, error) {
 	cr := mg.(*taskv1beta1.AgentTask)
-	id, err := e.client.CreateAgentTask(ctx, taskWrite(cr))
+	id, err := e.client.CreateAgentTask(ctx, taskWrite(cr), cr.Spec.ForProvider.Owner)
 	if err != nil {
 		return managed.ExternalCreation{}, errors.Wrap(err, errCreateAgentTask)
 	}
 	meta.SetExternalName(cr, id)
 	cr.Status.AtProvider.ID = id
+	cr.Status.AtProvider.Owner = cr.Spec.ForProvider.Owner
 	return managed.ExternalCreation{}, nil
 }
 
@@ -147,7 +152,7 @@ func (e *external) Create(ctx context.Context, mg resource.Managed) (managed.Ext
 // full desired state is sent.
 func (e *external) Update(ctx context.Context, mg resource.Managed) (managed.ExternalUpdate, error) {
 	cr := mg.(*taskv1beta1.AgentTask)
-	if err := e.client.UpdateAgentTask(ctx, meta.GetExternalName(cr), taskWrite(cr)); err != nil {
+	if err := e.client.UpdateAgentTask(ctx, meta.GetExternalName(cr), taskWrite(cr), cr.Spec.ForProvider.Owner); err != nil {
 		return managed.ExternalUpdate{}, errors.Wrap(err, errUpdateAgentTask)
 	}
 	return managed.ExternalUpdate{}, nil
@@ -160,7 +165,7 @@ func (e *external) Delete(ctx context.Context, mg resource.Managed) (managed.Ext
 	if id == "" {
 		return managed.ExternalDelete{}, nil
 	}
-	if err := e.client.DeleteAgentTask(ctx, id); err != nil && !laiclient.IsNotFound(err) {
+	if err := e.client.DeleteAgentTask(ctx, id, cr.Spec.ForProvider.Owner); err != nil && !laiclient.IsNotFound(err) {
 		return managed.ExternalDelete{}, errors.Wrap(err, errDeleteAgentTask)
 	}
 	return managed.ExternalDelete{}, nil

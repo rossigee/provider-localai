@@ -1,0 +1,22 @@
+# A saved LocalAI agent task managed with GitOps semantics.
+# Without owner, the task belongs to the ProviderConfig API-key identity.
+# Set owner to a LocalAI user id so the task belongs to that person instead
+# (every API call then carries ?user_id=<owner>).
+apiVersion: agenttask.localai.m.crossplane.io/v1beta1
+kind: AgentTask
+metadata:
+  name: example-digest
+  namespace: crossplane-system
+spec:
+  forProvider:
+    name: example-digest
+    description: Summarise the inbox for the owner.
+    prompt: Summarise today's unread mail.
+    # Optional: model when not running as an agent.
+    # model: gpt-4o-mini
+    # Optional: LocalAI ID of the saved agent the task runs as.
+    # agentId: abddc961c77611487b54aa22
+    # Optional: LocalAI user id the task belongs to.
+    # owner: 00000000-0000-0000-0000-000000000000
+  providerConfigRef:
+    name: localai

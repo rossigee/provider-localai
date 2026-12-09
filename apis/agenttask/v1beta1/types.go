@@ -32,12 +32,22 @@ type AgentTaskParameters struct {
 	// Enabled, when unset, is enabled, LocalAI's default.
 	// +optional
 	Enabled *bool `json:"enabled,omitempty"`
+
+	// Owner is the LocalAI user id the task belongs to. Set it to the person
+	// who should own the task: the provider then acts as that user (?user_id=)
+	// when it manages the task. Empty keeps the previous behavior (task owned
+	// by the identity behind the ProviderConfig's API key).
+	// +optional
+	Owner string `json:"owner,omitempty"`
 }
 
 // AgentTaskObservation is the state LocalAI reports for the task.
 type AgentTaskObservation struct {
 	// ID is the LocalAI identifier of the task. It is also the external name.
 	ID string `json:"id,omitempty"`
+	// Owner is the LocalAI user id the task belongs to, as set in the spec
+	// (and as LocalAI reports when present).
+	Owner string `json:"owner,omitempty"`
 }
 
 // AgentTaskSpec is the desired state of an AgentTask.
