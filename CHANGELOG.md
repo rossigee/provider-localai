@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `Trigger` gains `spec.forProvider.owner`: when set, every trigger call (get/create/update/delete) sends `user_id=<owner>`, so GitOps triggers belong to a person instead of the ProviderConfig API-key identity. Empty keeps previous behavior. `status.atProvider.owner` echoes the spec.
+
+### Fixed
+
+- CI: set `TMPDIR`/`GOTMPDIR` to a disk-backed `${GITHUB_WORKSPACE}/.ci-tmp` so unit tests do not exhaust the runner's `/tmp` tmpfs (`no space left on device` during `go test`).
+
 ## [0.20.2] - 2026-12-09
 
 ### Fixed
