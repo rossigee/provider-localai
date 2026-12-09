@@ -15,13 +15,14 @@ const connectorsPath = "/api/chats/connectors"
 // add-on such as mail). Token holds the sealed credential; it is never read
 // back, so it is not surfaced here.
 type Connector struct {
-	ID        string `json:"id"`
-	Name      string `json:"name"`
-	Kind      string `json:"kind"`
-	AgentID   string `json:"agent_id"`
-	Enabled   bool   `json:"enabled"`
-	WriteMode string `json:"write_mode"`
-	HasToken  bool   `json:"has_token"`
+	ID        string   `json:"id"`
+	Name      string   `json:"name"`
+	Kind      string   `json:"kind"`
+	AgentID   string   `json:"agent_id"`
+	Enabled   bool     `json:"enabled"`
+	WriteMode string   `json:"write_mode"`
+	HasToken  bool     `json:"has_token"`
+	Resources []string `json:"resources,omitempty"`
 }
 
 // connectorWrite is the request body of POST/PUT /api/chats/connectors.
@@ -34,6 +35,10 @@ type connectorWrite struct {
 	Name      string `json:"name"`
 	Token     string `json:"token,omitempty"`
 	WriteMode string `json:"write_mode,omitempty"`
+	// Resources names the external resources the binding serves (for
+	// kubernetes: [<server>#context=<name>]). Omitted for kinds that name
+	// none, such as mail.
+	Resources []string `json:"resources,omitempty"`
 }
 
 type connectorsList struct {
@@ -47,6 +52,7 @@ type ConnectorWrite struct {
 	Kind      string
 	Token     string
 	WriteMode string
+	Resources []string
 	Owner     string
 }
 
@@ -66,7 +72,7 @@ func connectorPath(path, userID string) string {
 func CreateConnector(ctx context.Context, raw *RawClient, in ConnectorWrite) (*Connector, error) {
 	var out Connector
 	if err := raw.Do(ctx, "POST", connectorPath(connectorsPath, in.Owner), connectorWrite{
-		Kind: in.Kind, Name: in.Name, Token: in.Token, WriteMode: in.WriteMode,
+		Kind: in.Kind, Name: in.Name, Token: in.Token, WriteMode: in.WriteMode, Resources: in.Resources,
 	}, &out); err != nil {
 		return nil, err
 	}
@@ -122,7 +128,7 @@ func UpdateConnector(ctx context.Context, raw *RawClient, id string, in Connecto
 func connectorsBody(ctx context.Context, raw *RawClient, method, path string, in ConnectorWrite) (*Connector, error) {
 	var out Connector
 	err := raw.Do(ctx, method, path, connectorWrite{
-		Name: in.Name, Token: in.Token, WriteMode: in.WriteMode,
+		Name: in.Name, Token: in.Token, WriteMode: in.WriteMode, Resources: in.Resources,
 	}, &out)
 	return &out, err
 }

@@ -1,0 +1,39 @@
+# A Kubernetes add-on connector binding managed with GitOps semantics: one
+# cluster context as a sealed kubeconfig. Saved agents owned by the same
+# identity reference the binding by ID in their connections map
+# (e.g. connections: {kubernetes: [<binding-id>]}); read the ID from
+# status.atProvider.bindingId once the resource is Ready.
+#
+# The kubeconfig lives in a Secret (one context, all data embedded:
+# certificate-authority-data plus a service-account token); it is read at
+# reconcile time and sealed by LocalAI. It is never logged and never appears
+# in status. Configs naming files, credential plugins, proxies or
+# insecure-skip-tls-verify are refused.
+#
+# Kubernetes is a tool-only kind: the binding never listens, so there is no
+# enabled flag to set (LocalAI refuses one). Set owner to the LocalAI user
+# id of the agents that use the connection so the add-on lets them resolve
+# it.
+apiVersion: kubernetesconnection.localai.m.crossplane.io/v1beta1
+kind: KubernetesConnection
+metadata:
+  name: example-itx-master
+  namespace: crossplane-system
+spec:
+  forProvider:
+    # Name shown to agents in LocalAI; unique per owning identity.
+    name: example-itx-master
+    kubeconfigSecretRef:
+      name: example-kubeconfig-itx-master
+      namespace: crossplane-system
+      key: kubeconfig
+    # Optional: pin one context of a multi-context kubeconfig. Empty uses
+    # the only context, or the kubeconfig's current context.
+    # context: itx-master
+    # Optional: off allows no write tools; propose (default) requires
+    # confirmation per write; auto lets the agent write directly.
+    writeMode: propose
+    # Optional: LocalAI user id the binding belongs to (the agents' owner).
+    # owner: 00000000-0000-0000-0000-000000000000
+  providerConfigRef:
+    name: localai

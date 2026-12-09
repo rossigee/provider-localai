@@ -8,6 +8,7 @@ import (
 	"github.com/rossigee/provider-localai/internal/controller/agenttask"
 	"github.com/rossigee/provider-localai/internal/controller/backend"
 	"github.com/rossigee/provider-localai/internal/controller/collection"
+	"github.com/rossigee/provider-localai/internal/controller/kubernetesconnection"
 	"github.com/rossigee/provider-localai/internal/controller/mailconnection"
 	"github.com/rossigee/provider-localai/internal/controller/model"
 	"github.com/rossigee/provider-localai/internal/controller/project"
@@ -48,6 +49,9 @@ func Setup(mgr ctrl.Manager, o controller.Options) error {
 		return err
 	}
 	if err := mailconnection.Setup(mgr, o); err != nil {
+		return err
+	}
+	if err := kubernetesconnection.Setup(mgr, o); err != nil {
 		return err
 	}
 	if err := settings.Setup(mgr, o); err != nil {
