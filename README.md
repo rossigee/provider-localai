@@ -17,7 +17,7 @@ models and settings.
 
 ## Features
 
-- Manages `Agent`, `Skill`, `Model`, `Settings` and `MailConnection` resources
+- Manages `Agent`, `Skill`, `Model`, `Settings`, `MailConnection` and `KubernetesConnection` resources
 - Authenticates with a static LocalAI API key, the credential shape the rest
   of the fleet uses
 - Verifies the LocalAI endpoint against a private CA rather than skipping
