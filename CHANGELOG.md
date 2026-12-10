@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `Trigger` gains `spec.forProvider.owner`: when set, every trigger call (get/create/update/delete) sends `user_id=<owner>`, so GitOps triggers belong to a person instead of the ProviderConfig API-key identity. Empty keeps previous behavior. `status.atProvider.owner` echoes the spec.
 - `AgentTask` gains `spec.forProvider.owner`: when set, every task call (get/create/update/delete) sends `user_id=<owner>` via `localai-client` v0.11.3, so GitOps tasks belong to a person instead of the ProviderConfig API-key identity. Empty keeps previous behavior. `status.atProvider.owner` echoes the owner.
 - `Skill` gains `spec.forProvider.owner`: when set, every skill call (get/create/update/delete, all layers) sends `user_id=<owner>`, mirroring `MailConnection`/`KubernetesConnection`. Required for project-layer skills under a service-account key: a project belongs to its owner, so without impersonation the caller cannot see it (`project not found`). Empty keeps previous behavior (the API-key identity).
+- `Agent` gains `spec.forProvider.projectOwner`: the project-move call impersonates the project owner when set (falling back to `owner`). Required for cross-owner membership (e.g. a service-owned agent in a human-owned project), which otherwise fails with 404 "project not found" because the SA key cannot see the project at all. Empty keeps previous behavior.
 
 ### Fixed
 

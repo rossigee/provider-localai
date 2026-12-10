@@ -201,6 +201,38 @@ func TestCreateMovesAgentIntoProject(t *testing.T) {
 	}
 }
 
+func TestCreateMovesAgentIntoProjectAsProjectOwner(t *testing.T) {
+	// Service-owned agent (no spec owner) moved into a human-owned project:
+	// the move must impersonate the project owner, not the agent owner.
+	var moved bool
+	e, _ := agentExternal(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPost && r.URL.Path == "/api/chats/agents" {
+			w.WriteHeader(http.StatusCreated)
+			_, _ = io.WriteString(w, `{"id":"a9","name":"reviewer"}`)
+			return
+		}
+		if r.Method == http.MethodPut && r.URL.Path == "/api/chats/agents/a9/project" {
+			moved = true
+			if r.URL.Query().Get("user_id") != "proj-owner" {
+				t.Errorf("user_id = %q, want proj-owner", r.URL.Query().Get("user_id"))
+			}
+			w.WriteHeader(http.StatusOK)
+			_, _ = io.WriteString(w, `{"ok":true}`)
+			return
+		}
+		t.Errorf("unexpected request %s %s", r.Method, r.URL.Path)
+	})
+	cr := agentCR("reviewer")
+	cr.Spec.ForProvider.ProjectID = "p1"
+	cr.Spec.ForProvider.ProjectOwner = "proj-owner"
+	if _, err := e.Create(context.Background(), cr); err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+	if !moved {
+		t.Error("Create did not call the move endpoint")
+	}
+}
+
 func TestCreateAdoptsExistingAgentOnNameConflict(t *testing.T) {
 	e, _ := agentExternal(t, func(w http.ResponseWriter, r *http.Request) {
 		switch {
