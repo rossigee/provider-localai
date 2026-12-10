@@ -7,15 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.21.0] - 2026-12-10
+
 ### Added
 
 - `Trigger` gains `spec.forProvider.owner`: when set, every trigger call (get/create/update/delete) sends `user_id=<owner>`, so GitOps triggers belong to a person instead of the ProviderConfig API-key identity. Empty keeps previous behavior. `status.atProvider.owner` echoes the spec.
 - `AgentTask` gains `spec.forProvider.owner`: when set, every task call (get/create/update/delete) sends `user_id=<owner>` via `localai-client` v0.11.3, so GitOps tasks belong to a person instead of the ProviderConfig API-key identity. Empty keeps previous behavior. `status.atProvider.owner` echoes the owner.
+- `Skill` gains `spec.forProvider.owner`: when set, every skill call (get/create/update/delete, all layers) sends `user_id=<owner>`, mirroring `MailConnection`/`KubernetesConnection`. Required for project-layer skills under a service-account key: a project belongs to its owner, so without impersonation the caller cannot see it (`project not found`). Empty keeps previous behavior (the API-key identity).
 
 ### Fixed
 
 - CI: set `TMPDIR`/`GOTMPDIR` to a disk-backed `${GITHUB_WORKSPACE}/.ci-tmp` so unit tests do not exhaust the runner's `/tmp` tmpfs (`no space left on device` during `go test`).
-
 ## [0.20.2] - 2026-12-09
 
 ### Fixed
