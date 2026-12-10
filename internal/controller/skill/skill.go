@@ -82,11 +82,30 @@ func (e *external) Disconnect(_ context.Context) error { return nil }
 
 // skillPath builds the skill URL. A project-layer skill carries its project
 // as a query parameter; localai-client has no project support, so those calls
-// go through the raw client.
+// go through the raw client. When Owner is set, user_id impersonates that
+// user (same mechanism as the connector bindings), which project-layer
+// skills require under a service-account key: the project belongs to its
+// owner, so without impersonation it is invisible ("project not found").
 func skillPath(p skillv1beta1.SkillParameters) string {
 	path := "/api/chats/skills/" + url.PathEscape(p.Layer) + "/" + url.PathEscape(p.Name)
+	q := url.Values{}
 	if p.Layer == "project" && p.ProjectID != "" {
-		path += "?project=" + url.QueryEscape(p.ProjectID)
+		q.Set("project", p.ProjectID)
+	}
+	if p.Owner != "" {
+		q.Set("user_id", p.Owner)
+	}
+	if enc := q.Encode(); enc != "" {
+		path += "?" + enc
+	}
+	return path
+}
+
+// skillsCollectionPath is the create endpoint, with owner impersonation.
+func skillsCollectionPath(p skillv1beta1.SkillParameters) string {
+	path := "/api/chats/skills"
+	if p.Owner != "" {
+		path += "?user_id=" + url.QueryEscape(p.Owner)
 	}
 	return path
 }
@@ -136,7 +155,7 @@ func (e *external) Create(ctx context.Context, mg resource.Managed) (managed.Ext
 			"layer": "project", "project": p.ProjectID, "name": p.Name,
 			"description": p.Description, "body": p.Content,
 		}
-		if err := e.raw.Do(ctx, "POST", "/api/chats/skills", body, nil); err != nil {
+		if err := e.raw.Do(ctx, "POST", skillsCollectionPath(p), body, nil); err != nil {
 			return managed.ExternalCreation{}, errors.Wrap(err, errCreateSkill)
 		}
 		return managed.ExternalCreation{}, nil

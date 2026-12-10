@@ -79,6 +79,15 @@ spec:
                   name:
                     description: Name is the skill's name.
                     type: string
+                  owner:
+                    description: |-
+                      Owner is the LocalAI user ID the skill belongs to. When set, every
+                      skills call sends user_id=<owner> so the provider acts as that user.
+                      Required for project-layer skills (and owner-scoped personal skills)
+                      when the provider runs under a service account: without it the
+                      project is invisible to the caller ("project not found"). Empty
+                      keeps the previous behaviour (the API key's identity).
+                    type: string
                   projectId:
                     description: |-
                       ProjectID is the LocalAI ID of the project that owns a project-layer

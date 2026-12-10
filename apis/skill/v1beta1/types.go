@@ -21,6 +21,15 @@ type SkillParameters struct {
 	// +optional
 	ProjectID string `json:"projectId,omitempty"`
 
+	// Owner is the LocalAI user ID the skill belongs to. When set, every
+	// skills call sends user_id=<owner> so the provider acts as that user.
+	// Required for project-layer skills (and owner-scoped personal skills)
+	// when the provider runs under a service account: without it the
+	// project is invisible to the caller ("project not found"). Empty
+	// keeps the previous behaviour (the API key's identity).
+	// +optional
+	Owner string `json:"owner,omitempty"`
+
 	// Name is the skill's name.
 	// +kubebuilder:validation:Required
 	Name string `json:"name"`
