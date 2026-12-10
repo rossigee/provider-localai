@@ -314,12 +314,19 @@ func (e *external) findAgentByName(ctx context.Context, name, owner string) (*la
 }
 
 // moveAgentProject uses LocalAI's dedicated move endpoint. A normal agent PUT
-// refuses a changed project, so membership can only be changed here.
+// refuses a changed project, so membership can only be changed here. The move
+// is authorised as the project owner: a service-owned agent in a human-owned
+// project cannot be moved by its own identity ("project not found"), so
+// ProjectOwner takes precedence over Owner when set.
 func (e *external) moveAgentProject(ctx context.Context, cr *agentv1beta1.Agent, projectID string) error {
 	id := meta.GetExternalName(cr)
 	path := "/api/chats/agents/" + url.PathEscape(id) + "/project"
-	if cr.Spec.ForProvider.Owner != "" {
-		path += "?user_id=" + url.QueryEscape(cr.Spec.ForProvider.Owner)
+	actor := cr.Spec.ForProvider.ProjectOwner
+	if actor == "" {
+		actor = cr.Spec.ForProvider.Owner
+	}
+	if actor != "" {
+		path += "?user_id=" + url.QueryEscape(actor)
 	}
 	return e.raw.Do(ctx, http.MethodPut, path, map[string]string{"project_id": projectID}, nil)
 }

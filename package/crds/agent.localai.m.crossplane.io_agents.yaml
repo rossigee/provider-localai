@@ -144,6 +144,14 @@ spec:
                       write cannot change a project, so the provider uses the dedicated move
                       endpoint. Leave empty for a projectless agent.
                     type: string
+                  projectOwner:
+                    description: |-
+                      ProjectOwner is the LocalAI user id that owns the project. The move
+                      endpoint acts as the project owner (a cross-owner move is refused
+                      with "project not found" otherwise), so set this when the agent's
+                      owner differs from the project's owner (e.g. a service-owned agent
+                      in a human-owned project). Falls back to Owner when empty.
+                    type: string
                   skills:
                     description: Skills lists the names of the skills the agent may
                       use.

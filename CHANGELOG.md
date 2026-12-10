@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.21.2] - 2026-12-10
+
+### Fixed
+
+- Release packaging: the v0.21.1 xpkg's `package.yaml` lacked the Skill `owner` field (stale staged CRD in the build), so the installed Skill CRD/MRD never gained `spec.forProvider.owner` even though the controller supports it — project-layer Skill fixtures were rejected (`field not declared in schema`) and the 12 managed project skills could not sync. v0.21.2 is built from a freshly generated tree with the package contents verified before publishing. No code change.
+
+## [0.21.1] - 2026-12-10
+
+### Added
+
+- `Agent` gains `spec.forProvider.projectOwner`: the project-move call impersonates the project owner when set (falling back to `owner`). Required for cross-owner membership (e.g. a service-owned agent in a human-owned project), which otherwise fails with 404 "project not found" because the SA key cannot see the project at all. Empty keeps previous behavior.
+
 ## [0.21.0] - 2026-12-10
 
 ### Added

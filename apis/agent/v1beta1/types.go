@@ -85,6 +85,14 @@ type AgentParameters struct {
 	// endpoint. Leave empty for a projectless agent.
 	// +optional
 	ProjectID string `json:"projectId,omitempty"`
+
+	// ProjectOwner is the LocalAI user id that owns the project. The move
+	// endpoint acts as the project owner (a cross-owner move is refused
+	// with "project not found" otherwise), so set this when the agent's
+	// owner differs from the project's owner (e.g. a service-owned agent
+	// in a human-owned project). Falls back to Owner when empty.
+	// +optional
+	ProjectOwner string `json:"projectOwner,omitempty"`
 }
 
 // AgentObservation is the state LocalAI reports for the agent.
