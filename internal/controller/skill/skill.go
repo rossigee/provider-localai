@@ -110,14 +110,27 @@ func skillsCollectionPath(p skillv1beta1.SkillParameters) string {
 	return path
 }
 
+// useRaw is true when localai-client cannot carry the request: project-layer
+// needs ?project=, and any Owner needs ?user_id= (the typed client has neither).
+func useRaw(p skillv1beta1.SkillParameters) bool {
+	return p.Layer == "project" || p.Owner != ""
+}
+
+func requireProjectID(p skillv1beta1.SkillParameters) error {
+	if p.Layer == "project" && p.ProjectID == "" {
+		return errors.New(errProjectID)
+	}
+	return nil
+}
+
 // Observe looks the skill up by its layer and name.
 func (e *external) Observe(ctx context.Context, mg resource.Managed) (managed.ExternalObservation, error) {
 	cr := mg.(*skillv1beta1.Skill)
 	p := cr.Spec.ForProvider
 	var s laiclient.SkillDetail
-	if p.Layer == "project" {
-		if p.ProjectID == "" {
-			return managed.ExternalObservation{}, errors.New(errProjectID)
+	if useRaw(p) {
+		if err := requireProjectID(p); err != nil {
+			return managed.ExternalObservation{}, err
 		}
 		if err := e.raw.Do(ctx, "GET", skillPath(p), nil, &s); err != nil {
 			if laiclient.IsNotFound(err) {
@@ -147,13 +160,16 @@ func (e *external) Observe(ctx context.Context, mg resource.Managed) (managed.Ex
 func (e *external) Create(ctx context.Context, mg resource.Managed) (managed.ExternalCreation, error) {
 	cr := mg.(*skillv1beta1.Skill)
 	p := cr.Spec.ForProvider
-	if p.Layer == "project" {
-		if p.ProjectID == "" {
-			return managed.ExternalCreation{}, errors.New(errProjectID)
+	if useRaw(p) {
+		if err := requireProjectID(p); err != nil {
+			return managed.ExternalCreation{}, err
 		}
 		body := map[string]any{
-			"layer": "project", "project": p.ProjectID, "name": p.Name,
+			"layer": p.Layer, "name": p.Name,
 			"description": p.Description, "body": p.Content,
+		}
+		if p.Layer == "project" {
+			body["project"] = p.ProjectID
 		}
 		if err := e.raw.Do(ctx, "POST", skillsCollectionPath(p), body, nil); err != nil {
 			return managed.ExternalCreation{}, errors.Wrap(err, errCreateSkill)
@@ -176,9 +192,9 @@ func (e *external) Update(ctx context.Context, mg resource.Managed) (managed.Ext
 	cr := mg.(*skillv1beta1.Skill)
 	p := cr.Spec.ForProvider
 	body := laiclient.SkillUpdate{Description: p.Description, Body: p.Content}
-	if p.Layer == "project" {
-		if p.ProjectID == "" {
-			return managed.ExternalUpdate{}, errors.New(errProjectID)
+	if useRaw(p) {
+		if err := requireProjectID(p); err != nil {
+			return managed.ExternalUpdate{}, err
 		}
 		if err := e.raw.Do(ctx, "PUT", skillPath(p), body, nil); err != nil {
 			return managed.ExternalUpdate{}, errors.Wrap(err, errUpdateSkill)
@@ -195,17 +211,17 @@ func (e *external) Update(ctx context.Context, mg resource.Managed) (managed.Ext
 func (e *external) Delete(ctx context.Context, mg resource.Managed) (managed.ExternalDelete, error) {
 	cr := mg.(*skillv1beta1.Skill)
 	p := cr.Spec.ForProvider
-	var err error
-	if p.Layer == "project" {
-		if p.ProjectID == "" {
-			return managed.ExternalDelete{}, errors.New(errProjectID)
+	var delErr error
+	if useRaw(p) {
+		if err := requireProjectID(p); err != nil {
+			return managed.ExternalDelete{}, err
 		}
-		err = e.raw.Do(ctx, "DELETE", skillPath(p), nil, nil)
+		delErr = e.raw.Do(ctx, "DELETE", skillPath(p), nil, nil)
 	} else {
-		err = e.client.DeleteSkill(ctx, p.Layer, p.Name)
+		delErr = e.client.DeleteSkill(ctx, p.Layer, p.Name)
 	}
-	if err != nil && !laiclient.IsNotFound(err) {
-		return managed.ExternalDelete{}, errors.Wrap(err, errDeleteSkill)
+	if delErr != nil && !laiclient.IsNotFound(delErr) {
+		return managed.ExternalDelete{}, errors.Wrap(delErr, errDeleteSkill)
 	}
 	return managed.ExternalDelete{}, nil
 }

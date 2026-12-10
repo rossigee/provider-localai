@@ -184,6 +184,42 @@ func TestProjectSkillOwnerImpersonationOnAllCalls(t *testing.T) {
 	}
 }
 
+func TestPersonalSkillOwnerImpersonationOnAllCalls(t *testing.T) {
+	const owner = "user-1"
+	check := func(what string) http.HandlerFunc {
+		return func(w http.ResponseWriter, r *http.Request) {
+			if got := r.URL.Query().Get("user_id"); got != owner {
+				t.Errorf("%s user_id = %q, want %q", what, got, owner)
+			}
+			if r.URL.Query().Get("project") != "" {
+				t.Errorf("%s unexpected project=%q", what, r.URL.Query().Get("project"))
+			}
+			_, _ = io.WriteString(w, `{"name":"research","layer":"personal","description":"d","body":"c"}`)
+		}
+	}
+	cr := skillCR("research")
+	cr.Spec.ForProvider.Layer = "personal"
+	cr.Spec.ForProvider.Owner = owner
+	cr.Spec.ForProvider.Description = "d"
+
+	e := skillExternal(t, check("observe"))
+	if _, err := e.Observe(context.Background(), cr); err != nil {
+		t.Fatalf("Observe: %v", err)
+	}
+	e = skillExternal(t, check("create"))
+	if _, err := e.Create(context.Background(), cr); err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+	e = skillExternal(t, check("update"))
+	if _, err := e.Update(context.Background(), cr); err != nil {
+		t.Fatalf("Update: %v", err)
+	}
+	e = skillExternal(t, check("delete"))
+	if _, err := e.Delete(context.Background(), cr); err != nil {
+		t.Fatalf("Delete: %v", err)
+	}
+}
+
 func TestDeleteToleratesMissingSkill(t *testing.T) {
 	e := skillExternal(t, func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodDelete || r.URL.Path != "/api/chats/skills/personal/research" {
