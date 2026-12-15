@@ -152,6 +152,40 @@ func TestObserveActs(t *testing.T) {
 	}
 }
 
+func TestObserveSourceChatID(t *testing.T) {
+	cases := []struct {
+		name     string
+		want     string
+		held     string
+		upToDate bool
+	}{
+		{"matching source chat", "chat1", "chat1", true},
+		{"different source chat", "chat1", "chat2", false},
+		{"unset source chat is left alone", "", "chat2", true},
+		{"set source chat missing on server", "chat1", "", false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			e := triggerExternal(t, func(w http.ResponseWriter, r *http.Request) {
+				_, _ = io.WriteString(w, `{"id":"tr1","name":"digest","prompt":"Summarise the inbox","kind":"schedule","schedule":"daily 08:00","enabled":true,"source_chat_id":"`+tc.held+`"}`)
+			})
+			cr := triggerCR()
+			cr.Spec.ForProvider.SourceChatID = tc.want
+			meta.SetExternalName(cr, "tr1")
+			obs, err := e.Observe(context.Background(), cr)
+			if err != nil {
+				t.Fatalf("Observe: %v", err)
+			}
+			if !obs.ResourceExists || obs.ResourceUpToDate != tc.upToDate {
+				t.Errorf("observe = %+v, want upToDate %v", obs, tc.upToDate)
+			}
+			if got := cr.Status.AtProvider.SourceChatID; got != tc.held {
+				t.Errorf("status sourceChatId = %q, want observed %q", got, tc.held)
+			}
+		})
+	}
+}
+
 func readBody(t *testing.T, r *http.Request) map[string]any {
 	t.Helper()
 	var body map[string]any
@@ -195,6 +229,36 @@ func TestCreateSendsActs(t *testing.T) {
 	cr.Spec.ForProvider.AgentID = "ag1"
 	cr.Spec.ForProvider.Acts = []string{"act.spend"}
 	if _, err := e.Create(context.Background(), cr); err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+}
+
+func TestCreateSendsSourceChatID(t *testing.T) {
+	e := triggerExternal(t, func(w http.ResponseWriter, r *http.Request) {
+		body := readBody(t, r)
+		if body["source_chat_id"] != "chat1" {
+			t.Errorf("source_chat_id = %v, want chat1", body["source_chat_id"])
+		}
+		w.WriteHeader(http.StatusCreated)
+		_, _ = io.WriteString(w, `{"id":"tr9","enabled":true}`)
+	})
+	cr := triggerCR()
+	cr.Spec.ForProvider.SourceChatID = "chat1"
+	if _, err := e.Create(context.Background(), cr); err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+}
+
+func TestCreateOmitsUnsetSourceChatID(t *testing.T) {
+	e := triggerExternal(t, func(w http.ResponseWriter, r *http.Request) {
+		body := readBody(t, r)
+		if _, ok := body["source_chat_id"]; ok {
+			t.Errorf("unset source_chat_id was sent as %v", body["source_chat_id"])
+		}
+		w.WriteHeader(http.StatusCreated)
+		_, _ = io.WriteString(w, `{"id":"tr9","enabled":true}`)
+	})
+	if _, err := e.Create(context.Background(), triggerCR()); err != nil {
 		t.Fatalf("Create: %v", err)
 	}
 }
