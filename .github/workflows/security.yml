@@ -47,7 +47,7 @@ permissions:
   pull-requests: write
 
 env:
-  GO_VERSION: '1.27.4'
+  GO_VERSION: '1.27.5'
 
 jobs:
   security-analysis:

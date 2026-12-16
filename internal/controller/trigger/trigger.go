@@ -101,25 +101,29 @@ func withOwner(path, owner string) string {
 }
 
 // triggerBody is the body LocalAI expects for create and replace. It embeds
-// the client library's type and adds acts, which localai-client v0.8.0 does not
-// expose. Acts is a pointer so an explicit empty list is sent (clearing acts)
-// while an unset field is omitted.
+// the client library's type and adds acts and source_chat_id, which
+// localai-client does not expose. Acts is a pointer so an explicit empty list
+// is sent (clearing acts) while an unset field is omitted; SourceChatID is a
+// pointer for the same reason: unset is omitted, so a full replace keeps the
+// server's existing source chat instead of clearing it.
 type triggerBody struct {
 	laiclient.TriggerWrite
-	Acts *[]string `json:"acts,omitempty"`
+	Acts         *[]string `json:"acts,omitempty"`
+	SourceChatID *string   `json:"source_chat_id,omitempty"`
 }
 
 // triggerState is the response LocalAI reports. It embeds the client library's
-// type and adds acts so Observe can detect drift on it.
+// type and adds acts and source_chat_id so Observe can detect drift on them.
 type triggerState struct {
 	laiclient.Trigger
-	Acts []string `json:"acts,omitempty"`
+	Acts         []string `json:"acts,omitempty"`
+	SourceChatID string   `json:"source_chat_id,omitempty"`
 }
 
 // do makes an authenticated JSON request to the LocalAI API. It mirrors the
 // unexported Client.do method on laiclient.Client, which cannot be reached
-// from this package because localai-client v0.8.0 has no trigger methods that
-// carry acts.
+// from this package because localai-client has no trigger methods that carry
+// acts or source_chat_id.
 func (e *external) do(ctx context.Context, method, path string, body, out any) error {
 	var r io.Reader
 	if body != nil {
@@ -187,6 +191,7 @@ func (e *external) Observe(ctx context.Context, mg resource.Managed) (managed.Ex
 	}
 	cr.Status.AtProvider.ID = t.ID
 	cr.Status.AtProvider.Owner = cr.Spec.ForProvider.Owner
+	cr.Status.AtProvider.SourceChatID = t.SourceChatID
 	cr.Status.SetConditions(xpv1.Available())
 	return managed.ExternalObservation{
 		ResourceExists:   true,
@@ -196,8 +201,9 @@ func (e *external) Observe(ctx context.Context, mg resource.Managed) (managed.Ex
 
 // triggerUpToDate compares the fields the spec manages with what LocalAI
 // reports. An unset enabled flag is LocalAI's default, enabled, an unset daily
-// cap is not compared, and unset acts leave LocalAI's value alone. Acts are
-// compared as a set: LocalAI does not promise to return them in spec order.
+// cap is not compared, unset acts leave LocalAI's value alone, and an unset
+// source chat is not compared. Acts are compared as a set: LocalAI does not
+// promise to return them in spec order.
 func triggerUpToDate(cr *triggerv1beta1.Trigger, t *triggerState) bool {
 	p := cr.Spec.ForProvider
 	if t.Name != p.Name || t.Prompt != p.Prompt || t.Kind != p.Kind ||
@@ -206,6 +212,9 @@ func triggerUpToDate(cr *triggerv1beta1.Trigger, t *triggerState) bool {
 		return false
 	}
 	if p.DailyCap != 0 && t.DailyCap != p.DailyCap {
+		return false
+	}
+	if p.SourceChatID != "" && t.SourceChatID != p.SourceChatID {
 		return false
 	}
 	if p.Acts != nil && !sameActs(p.Acts, t.Acts) {
@@ -258,6 +267,10 @@ func triggerWrite(cr *triggerv1beta1.Trigger) triggerBody {
 		acts := make([]string, len(p.Acts))
 		copy(acts, p.Acts)
 		body.Acts = &acts
+	}
+	if p.SourceChatID != "" {
+		sourceChatID := p.SourceChatID
+		body.SourceChatID = &sourceChatID
 	}
 	return body
 }

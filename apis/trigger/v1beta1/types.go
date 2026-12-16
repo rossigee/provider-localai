@@ -43,6 +43,15 @@ type TriggerParameters struct {
 	// +optional
 	Model string `json:"model,omitempty"`
 
+	// SourceChatID is the LocalAI ID of the chat whose tool switches a
+	// no-agent run copies (skills and add-ons; built-in groups are not
+	// copied). Without it a no-agent run inherits every skill the trigger
+	// owner can see. Unset leaves the field out of the write body, so an
+	// existing trigger keeps the server's value on a full replace and the
+	// field is not compared on drift.
+	// +optional
+	SourceChatID string `json:"sourceChatId,omitempty"`
+
 	// Enabled, when unset, is enabled, LocalAI's default.
 	// +optional
 	Enabled *bool `json:"enabled,omitempty"`
@@ -69,6 +78,8 @@ type TriggerObservation struct {
 	ID string `json:"id,omitempty"`
 	// Owner is the LocalAI user id the trigger belongs to, as set in the spec.
 	Owner string `json:"owner,omitempty"`
+	// SourceChatID is the source chat LocalAI reports for the trigger.
+	SourceChatID string `json:"sourceChatId,omitempty"`
 }
 
 // TriggerSpec is the desired state of a Trigger.
