@@ -1,0 +1,28 @@
+apiVersion: chatsetup.localai.m.crossplane.io/v1beta1
+kind: ChatSetup
+metadata:
+  name: plain-chat-budget
+  namespace: crossplane-system
+spec:
+  forProvider:
+    # The LocalAI user whose setups file is managed. Omit to manage the
+    # provider's own API-key identity. Managing another user needs an
+    # administrator API key (LocalAI scopes ?user_id= to admins).
+    owner: "3a816a65-c4fe-4abf-9223-601eca941f37"
+    # The setup id in LocalAI/setups.json (lower-case letters, digits, dashes).
+    id: default
+    name: Default
+    # Make this the setup a new chat of the owner starts with.
+    default: true
+    tools:
+      # Every installed skill that is not a LocalAI built-in, so plain chats
+      # only get the built-ins. Skill ids are layer-qualified.
+      skillsOff:
+        - shared:pr-review
+      # Per-user MCP connectors ("connector:<id>") and model-level servers.
+      mcpOff:
+        - connector:1f2e3d4c5b6a
+      addonsOff:
+        - mail
+  providerConfigRef:
+    name: localai

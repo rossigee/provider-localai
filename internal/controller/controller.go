@@ -7,6 +7,7 @@ import (
 	"github.com/rossigee/provider-localai/internal/controller/agent"
 	"github.com/rossigee/provider-localai/internal/controller/agenttask"
 	"github.com/rossigee/provider-localai/internal/controller/backend"
+	"github.com/rossigee/provider-localai/internal/controller/chatsetup"
 	"github.com/rossigee/provider-localai/internal/controller/collection"
 	"github.com/rossigee/provider-localai/internal/controller/kubernetesconnection"
 	"github.com/rossigee/provider-localai/internal/controller/mailconnection"
@@ -43,6 +44,9 @@ func Setup(mgr ctrl.Manager, o controller.Options) error {
 		return err
 	}
 	if err := backend.Setup(mgr, o); err != nil {
+		return err
+	}
+	if err := chatsetup.Setup(mgr, o); err != nil {
 		return err
 	}
 	if err := model.Setup(mgr, o); err != nil {

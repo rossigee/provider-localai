@@ -18,6 +18,7 @@ resource accepts, blocks, or excludes.
 | chat triggers | `triggers.localai.m.crossplane.io` | `internal/controller/trigger` | list, get, create, update, delete | |
 | `/api/backends` + install/delete/jobs | `backends.localai.m.crossplane.io` | `internal/controller/backend` | list, install, delete, job status | `PendingJobID` tracked |
 | `/api/settings` | `settings.localai.m.crossplane.io` | `internal/controller/settings` | GET + POST (allow-listed keys only) | See settings coverage below |
+| `/api/chats/wellknown/setups` | `chatsetups.chatsetup.localai.m.crossplane.io` | `internal/controller/chatsetup` | GET + PUT (one named setup) | `spec.forProvider.owner` sends `user_id` for admin impersonation; other setups in the file are preserved |
 | Provider endpoint/key/CA | `providerconfigs.localai.m.crossplane.io` | `internal/controller/providerconfig` | — | Connection credentials |
 
 Every resource method exposed by the pinned [`github.com/rossigee/localai-client`](https://github.com/rossigee/localai-client) version has a matching CRD and controller with full Create/Observe/Update/Delete. `Agent` and `Project` resources can set `spec.forProvider.owner` to send `user_id` to LocalAI when an administrator manages another user's objects.
