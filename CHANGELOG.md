@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.23.0] - 2026-12-21
+
+### Added
+
+- `ChatSetup` managed resource: one named setup in a user's LocalAI new-chat setups file (`LocalAI/setups.json`). `spec.forProvider.owner` scopes every call with `?user_id=` (an administrator API key can manage another user's file), `id`/`name`/`default`/`model`/`effort` and the `tools` switch lists describe the setup, and the other setups in the file are preserved. An invalid setups file is reported as an error and never overwritten; deleting the resource removes only its own setup and clears the file's default when it pointed at it.
+
 ## [0.21.2] - 2026-12-10
 
 ### Fixed

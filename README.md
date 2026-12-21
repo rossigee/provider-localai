@@ -17,7 +17,7 @@ models and settings.
 
 ## Features
 
-- Manages `Agent`, `Skill`, `Model`, `Settings`, `MailConnection` and `KubernetesConnection` resources
+- Manages `Agent`, `Skill`, `Model`, `Settings`, `ChatSetup`, `MailConnection` and `KubernetesConnection` resources
 - Authenticates with a static LocalAI API key, the credential shape the rest
   of the fleet uses
 - Verifies the LocalAI endpoint against a private CA rather than skipping
@@ -305,6 +305,7 @@ the config import.
 | Backend | `backend.localai.m.crossplane.io/v1beta1` | Gallery backends installed into LocalAI |
 | Model | `model.localai.m.crossplane.io/v1beta1` | Models available to the LocalAI deployment |
 | Settings | `settings.localai.m.crossplane.io/v1beta1` | LocalAI instance settings |
+| ChatSetup | `chatsetup.localai.m.crossplane.io/v1beta1` | One named setup in a user's new-chat setups file |
 | ProviderConfig | `localai.m.crossplane.io/v1beta1` | LocalAI endpoint, API key and private CA |
 
 ## Development
