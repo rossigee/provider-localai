@@ -23,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - `ChatSetup` managed resource: one named setup in a user's LocalAI new-chat setups file (`LocalAI/setups.json`). `spec.forProvider.owner` scopes every call with `?user_id=` (an administrator API key can manage another user's file), `id`/`name`/`default`/`model`/`effort` and the `tools` switch lists describe the setup, and the other setups in the file are preserved. An invalid setups file is reported as an error and never overwritten; deleting the resource removes only its own setup and clears the file's default when it pointed at it.
+- `ChatSetup` `tools.skillsOffAll`/`mcpOffAll`: switch off every non-builtin skill and every MCP connector the owner can see, with `skillsOn`/`mcpOn` exceptions. The lists are expanded from the live tool library on every reconcile, so a newly installed skill is switched off without a fixture change.
 
 ## [0.21.2] - 2026-12-10
 

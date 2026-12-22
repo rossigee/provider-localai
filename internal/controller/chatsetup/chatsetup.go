@@ -38,6 +38,10 @@ const (
 
 	// setupsPath is the well-known file of a user's saved new-chat setups.
 	setupsPath = "/api/chats/wellknown/setups"
+	// skillsPath and connectorsPath are the owner's live tool library, read
+	// to expand the all-off policies.
+	skillsPath     = "/api/chats/skills"
+	connectorsPath = "/api/chats/mcp-connectors"
 
 	// maxSetups is the file schema's limit of named setups.
 	maxSetups = 50
@@ -119,6 +123,27 @@ type wellKnownFile struct {
 	Data    json.RawMessage `json:"data"`
 }
 
+// skillEntry is one skill in LocalAI's layered library.
+type skillEntry struct {
+	ID    string `json:"id"`
+	Name  string `json:"name"`
+	Layer string `json:"layer"`
+}
+
+type skillsList struct {
+	Skills []skillEntry `json:"skills"`
+}
+
+// connectorEntry is one per-user MCP connector.
+type connectorEntry struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+
+type connectorsList struct {
+	Connectors []connectorEntry `json:"connectors"`
+}
+
 type external struct {
 	cfg        laiclient.Config
 	httpClient *http.Client
@@ -126,14 +151,14 @@ type external struct {
 
 func (e *external) Disconnect(_ context.Context) error { return nil }
 
-// setupsPathFor appends the owner impersonation, the same ?user_id= the
-// project and connector routes take. LocalAI accepts it from an administrator
-// and scopes the well-known file to that user's home.
-func setupsPathFor(owner string) string {
+// ownerPath appends the owner impersonation, the same ?user_id= the project
+// and connector routes take. LocalAI accepts it from an administrator and
+// scopes the call to that user.
+func ownerPath(path, owner string) string {
 	if owner == "" {
-		return setupsPath
+		return path
 	}
-	return setupsPath + "?user_id=" + url.QueryEscape(owner)
+	return path + "?user_id=" + url.QueryEscape(owner)
 }
 
 // do performs one API call. ifMatch >= 0 sends it as the If-Match version.
@@ -186,7 +211,7 @@ func (e *external) do(ctx context.Context, method, path string, body any, ifMatc
 // there. An invalid file is an error: it is never overwritten.
 func (e *external) get(ctx context.Context, owner string) (doc setupDoc, version int64, exists bool, err error) {
 	var file wellKnownFile
-	if err := e.do(ctx, http.MethodGet, setupsPathFor(owner), nil, -1, &file); err != nil {
+	if err := e.do(ctx, http.MethodGet, ownerPath(setupsPath, owner), nil, -1, &file); err != nil {
 		return setupDoc{}, 0, false, err
 	}
 	if !file.Exists {
@@ -205,7 +230,7 @@ func (e *external) get(ctx context.Context, owner string) (doc setupDoc, version
 
 // put replaces the owner's setups file with doc at the given version.
 func (e *external) put(ctx context.Context, owner string, doc setupDoc, version int64) error {
-	return e.do(ctx, http.MethodPut, setupsPathFor(owner),
+	return e.do(ctx, http.MethodPut, ownerPath(setupsPath, owner),
 		map[string]any{"replace": true, "values": doc}, version, nil)
 }
 
@@ -238,20 +263,63 @@ func normalizeTools(t *setupTools) setupTools {
 	}
 }
 
-// toEntry converts the desired parameters to the wire shape.
-func toEntry(p chatsetupv1beta1.ChatSetupParameters) setupEntry {
+// expandTools resolves the all-off policies against the owner's live tool
+// library. The result is sorted and de-duplicated. SkillsOn and MCPOn are
+// exceptions to their policy only.
+func (e *external) expandTools(ctx context.Context, owner string, t *chatsetupv1beta1.ChatSetupTools) (*setupTools, error) {
+	if t == nil {
+		return nil, nil
+	}
+	out := setupTools{
+		BuiltinsOff: sortedSet(t.BuiltinsOff),
+		BuiltinsOn:  sortedSet(t.BuiltinsOn),
+		AddonsOff:   sortedSet(t.AddonsOff),
+		MCPOff:      sortedSet(t.MCPOff),
+		SkillsOff:   sortedSet(t.SkillsOff),
+	}
+	if t.SkillsOffAll {
+		var list skillsList
+		if err := e.do(ctx, http.MethodGet, ownerPath(skillsPath, owner), nil, -1, &list); err != nil {
+			return nil, errors.Wrap(err, "cannot list LocalAI skills")
+		}
+		keep := map[string]bool{}
+		for _, n := range t.SkillsOn {
+			keep[n] = true
+		}
+		for _, s := range list.Skills {
+			if s.Layer == "builtin" || keep[s.ID] || keep[s.Name] {
+				continue
+			}
+			out.SkillsOff = append(out.SkillsOff, s.ID)
+		}
+	}
+	if t.MCPOffAll {
+		var list connectorsList
+		if err := e.do(ctx, http.MethodGet, ownerPath(connectorsPath, owner), nil, -1, &list); err != nil {
+			return nil, errors.Wrap(err, "cannot list LocalAI MCP connectors")
+		}
+		keep := map[string]bool{}
+		for _, n := range t.MCPOn {
+			keep[n] = true
+		}
+		for _, c := range list.Connectors {
+			if keep[c.ID] || keep[c.Name] || keep["connector:"+c.ID] {
+				continue
+			}
+			out.MCPOff = append(out.MCPOff, "connector:"+c.ID)
+		}
+	}
+	out.SkillsOff = sortedSet(out.SkillsOff)
+	out.MCPOff = sortedSet(out.MCPOff)
+	return &out, nil
+}
+
+// toEntry converts the desired parameters and their expanded tools to the
+// wire shape.
+func toEntry(p chatsetupv1beta1.ChatSetupParameters, tools *setupTools) setupEntry {
 	out := setupEntry{ID: p.ID, Name: p.Name, Model: p.Model, Effort: p.Effort}
-	if p.Tools != nil {
-		t := setupTools{
-			BuiltinsOff: sortedSet(p.Tools.BuiltinsOff),
-			BuiltinsOn:  sortedSet(p.Tools.BuiltinsOn),
-			AddonsOff:   sortedSet(p.Tools.AddonsOff),
-			MCPOff:      sortedSet(p.Tools.MCPOff),
-			SkillsOff:   sortedSet(p.Tools.SkillsOff),
-		}
-		if !reflect.DeepEqual(t, setupTools{}) {
-			out.Tools = &t
-		}
+	if t := normalizeTools(tools); !reflect.DeepEqual(t, setupTools{}) {
+		out.Tools = &t
 	}
 	return out
 }
@@ -266,16 +334,16 @@ func findSetup(doc setupDoc, id string) (setupEntry, bool) {
 }
 
 // setupMatches compares the desired parameters with the stored setup.
-func setupMatches(p chatsetupv1beta1.ChatSetupParameters, got setupEntry) bool {
-	want := toEntry(p)
+func setupMatches(p chatsetupv1beta1.ChatSetupParameters, got setupEntry, tools *setupTools) bool {
+	want := toEntry(p, tools)
 	return want.ID == got.ID && want.Name == got.Name && want.Model == got.Model &&
 		want.Effort == got.Effort && reflect.DeepEqual(normalizeTools(want.Tools), normalizeTools(got.Tools))
 }
 
 // upsert writes the desired setup into doc, preserving the other setups and
 // keeping the file's default consistent with the spec.
-func upsert(doc setupDoc, p chatsetupv1beta1.ChatSetupParameters) (setupDoc, error) {
-	entry := toEntry(p)
+func upsert(doc setupDoc, p chatsetupv1beta1.ChatSetupParameters, tools *setupTools) (setupDoc, error) {
+	entry := toEntry(p, tools)
 	found := false
 	for i := range doc.Setups {
 		if doc.Setups[i].ID == p.ID {
@@ -318,8 +386,12 @@ func (e *external) Observe(ctx context.Context, mg resource.Managed) (managed.Ex
 	if !found {
 		return managed.ExternalObservation{ResourceExists: false}, nil
 	}
+	tools, err := e.expandTools(ctx, want.Owner, want.Tools)
+	if err != nil {
+		return managed.ExternalObservation{}, err
+	}
 	cr.Status.SetConditions(xpv1.Available())
-	upToDate := setupMatches(want, got) && (doc.Default == want.ID) == want.Default
+	upToDate := setupMatches(want, got, tools) && (doc.Default == want.ID) == want.Default
 	return managed.ExternalObservation{ResourceExists: true, ResourceUpToDate: upToDate}, nil
 }
 
@@ -329,7 +401,11 @@ func (e *external) apply(ctx context.Context, cr *chatsetupv1beta1.ChatSetup) er
 	if err != nil {
 		return errors.Wrap(err, errGetSetups)
 	}
-	doc, err = upsert(doc, want)
+	tools, err := e.expandTools(ctx, want.Owner, want.Tools)
+	if err != nil {
+		return err
+	}
+	doc, err = upsert(doc, want, tools)
 	if err != nil {
 		return err
 	}

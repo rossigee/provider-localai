@@ -131,10 +131,42 @@ spec:
                           type: string
                         maxItems: 200
                         type: array
+                      mcpOffAll:
+                        description: |-
+                          MCPOffAll switches off every MCP connector of the owner, except the
+                          ones named in MCPOn. Model-level MCP servers are not touched.
+                        type: boolean
+                      mcpOn:
+                        description: |-
+                          MCPOn are exceptions to MCPOffAll: connectors kept on. An entry
+                          matches a connector's id, its "connector:<id>" form or its name. It has
+                          no effect when MCPOffAll is false.
+                        items:
+                          type: string
+                        maxItems: 200
+                        type: array
                       skillsOff:
                         description: |-
                           SkillsOff are skill ids switched off, qualified as LocalAI names them
                           (e.g. "shared:pr-review", "personal:notes").
+                        items:
+                          type: string
+                        maxItems: 200
+                        type: array
+                      skillsOffAll:
+                        description: |-
+                          SkillsOffAll switches off every non-builtin skill available to the
+                          owner, except the ones named in SkillsOn. The list is expanded from
+                          LocalAI's live skill library at reconcile time, so a newly installed
+                          skill is switched off without a fixture change. Built-in skills are
+                          never touched.
+                        type: boolean
+                      skillsOn:
+                        description: |-
+                          SkillsOn are exceptions to SkillsOffAll: skills kept on. An entry
+                          matches a skill's qualified id (e.g. "shared:pr-review") or its plain
+                          name (the name matches every layer with that name). It has no effect
+                          when SkillsOffAll is false.
                         items:
                           type: string
                         maxItems: 200
