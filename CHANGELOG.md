@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.23.1] - 2026-12-25
+
+### Changed
+
+- Built with Go 1.27.5 (previously 1.27.4). `go.mod` now matches Makefile and CI.
+- Go module dependencies refreshed. `crossplane-runtime/v2` remains on the rossigee fork `v2.5.0-dev-5` pin. `k8s.io/{api,apimachinery,client-go}` stay on v0.37.3 because controller-runtime v0.25.3 uses structured-merge-diff/v6 and does not compile against Kubernetes 0.38.
+
+### Tests
+
+- Connector, raw client, collection and ProviderConfig path coverage from `test/provider-api-coverage` (merged in #103) ships in this patch.
+
 ## [0.23.0] - 2026-12-21
 
 ### Added
