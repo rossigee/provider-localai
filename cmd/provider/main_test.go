@@ -25,6 +25,9 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/crossplane/crossplane-runtime/v2/pkg/feature"
+	"github.com/crossplane/crossplane-runtime/v2/pkg/logging"
 )
 
 // cmd/provider is a single 264-statement main() that runs flag parsing and then
@@ -219,5 +222,72 @@ func TestStateManagedListsCoverEveryManagedKind(t *testing.T) {
 		if l.GetItems() == nil {
 			t.Errorf("%T.GetItems() returned nil, want a slice", l)
 		}
+	}
+}
+
+func TestParseOptionsDefaults(t *testing.T) {
+	o, err := parseOptions("provider-localai", "test", nil)
+	if err != nil {
+		t.Fatalf("parseOptions: %v", err)
+	}
+	if o.debug || o.leaderElection {
+		t.Errorf("debug=%v leaderElection=%v, want both false", o.debug, o.leaderElection)
+	}
+	if o.syncInterval != time.Hour || o.pollInterval != time.Minute {
+		t.Errorf("sync=%v poll=%v, want 1h and 1m", o.syncInterval, o.pollInterval)
+	}
+	if o.maxReconcileRate != 10 || o.cacheInitTimeout != 5*time.Minute {
+		t.Errorf("maxReconcileRate=%d cacheInitTimeout=%v, want 10 and 5m", o.maxReconcileRate, o.cacheInitTimeout)
+	}
+	if o.metricsBindAddress != ":8080" || !o.enableManagementPolicies {
+		t.Errorf("metrics=%q managementPolicies=%v, want :8080 and true", o.metricsBindAddress, o.enableManagementPolicies)
+	}
+}
+
+func TestManagerOptionsCarryCacheInitTimeout(t *testing.T) {
+	o, err := parseOptions("provider-localai", "test", []string{"--cache-init-timeout=12m", "--sync=2h", "-l"})
+	if err != nil {
+		t.Fatalf("parseOptions: %v", err)
+	}
+	mo := o.managerOptions()
+	if mo.Controller.CacheSyncTimeout != 12*time.Minute {
+		t.Errorf("CacheSyncTimeout = %v, want 12m: the flag must reach the manager", mo.Controller.CacheSyncTimeout)
+	}
+	if mo.Cache.SyncPeriod == nil || *mo.Cache.SyncPeriod != 2*time.Hour {
+		t.Errorf("Cache.SyncPeriod = %v, want 2h", mo.Cache.SyncPeriod)
+	}
+	if !mo.LeaderElection || mo.LeaderElectionID != "crossplane-leader-election-provider-localai" {
+		t.Errorf("leader election = %v id=%q", mo.LeaderElection, mo.LeaderElectionID)
+	}
+	if mo.LeaseDuration == nil || *mo.LeaseDuration != 60*time.Second || mo.RenewDeadline == nil || *mo.RenewDeadline != 50*time.Second {
+		t.Errorf("lease durations = %v / %v, want 60s / 50s", mo.LeaseDuration, mo.RenewDeadline)
+	}
+}
+
+func TestControllerOptionsMapFlags(t *testing.T) {
+	o, err := parseOptions("provider-localai", "test", []string{"--max-reconcile-rate=3", "--poll=30s", "--poll-state-metric=9s"})
+	if err != nil {
+		t.Fatalf("parseOptions: %v", err)
+	}
+	xo := o.controllerOptions(logging.NewNopLogger(), nil)
+	if xo.MaxConcurrentReconciles != 3 || xo.PollInterval != 30*time.Second {
+		t.Errorf("MaxConcurrentReconciles=%d PollInterval=%v", xo.MaxConcurrentReconciles, xo.PollInterval)
+	}
+	if xo.MetricOptions == nil || xo.MetricOptions.PollStateMetricInterval != 9*time.Second {
+		t.Errorf("MetricOptions = %+v, want poll-state interval 9s", xo.MetricOptions)
+	}
+	if !xo.Features.Enabled(feature.EnableBetaManagementPolicies) {
+		t.Error("management policies enabled by default: feature flag must be on")
+	}
+}
+
+func TestControllerOptionsDisableManagementPolicies(t *testing.T) {
+	o, err := parseOptions("provider-localai", "test", []string{"--no-enable-management-policies"})
+	if err != nil {
+		t.Fatalf("parseOptions: %v", err)
+	}
+	xo := o.controllerOptions(logging.NewNopLogger(), nil)
+	if xo.Features.Enabled(feature.EnableBetaManagementPolicies) {
+		t.Error("--no-enable-management-policies must leave the feature flag off")
 	}
 }
