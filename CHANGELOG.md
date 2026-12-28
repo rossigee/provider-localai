@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.24.0] - 2026-12-28
+
+### Added
+
+- `ChatSetup` `tools.skillsOffAll`/`mcpOffAll`: switch off every non-builtin skill and every MCP connector the owner can see, with `skillsOn`/`mcpOn` exceptions. The lists are expanded from the live tool library on every reconcile, so a newly installed skill is switched off without a fixture change.
+
 ## [0.23.1] - 2026-12-25
 
 ### Changed
