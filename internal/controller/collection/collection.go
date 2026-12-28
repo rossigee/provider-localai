@@ -6,6 +6,7 @@ import (
 
 	xpcontroller "github.com/crossplane/crossplane-runtime/v2/pkg/controller"
 	"github.com/crossplane/crossplane-runtime/v2/pkg/event"
+	"github.com/crossplane/crossplane-runtime/v2/pkg/meta"
 	"github.com/crossplane/crossplane-runtime/v2/pkg/reconciler/managed"
 	"github.com/crossplane/crossplane-runtime/v2/pkg/resource"
 	"github.com/pkg/errors"
@@ -95,12 +96,25 @@ func (e *external) Observe(ctx context.Context, mg resource.Managed) (managed.Ex
 		}
 		return managed.ExternalObservation{}, errors.Wrap(err, errGetCollection)
 	}
+	if meta.WasDeleted(cr) && !followsAny(p.Sources, have) {
+		// Delete stops the spec's sources and keeps the collection. Reporting
+		// it as existing after that would keep the finalizer forever.
+		return managed.ExternalObservation{ResourceExists: false}, nil
+	}
 	cr.Status.AtProvider.Name = p.Name
 	cr.Status.SetConditions(xpv1.Available())
 	return managed.ExternalObservation{
 		ResourceExists:   true,
 		ResourceUpToDate: sourcesMatch(p.Sources, have),
 	}, nil
+}
+
+// followsAny reports whether the collection still follows any of the spec's
+// URLs.
+func followsAny(want []collectionv1beta1.CollectionSource, have []laiclient.CollectionSource) bool {
+	return slices.ContainsFunc(want, func(w collectionv1beta1.CollectionSource) bool {
+		return slices.ContainsFunc(have, func(h laiclient.CollectionSource) bool { return h.URL == w.URL })
+	})
 }
 
 // sourcesMatch reports whether the followed URLs are exactly the spec's. An

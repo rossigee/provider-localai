@@ -16,6 +16,7 @@ import (
 
 	xpcontroller "github.com/crossplane/crossplane-runtime/v2/pkg/controller"
 	"github.com/crossplane/crossplane-runtime/v2/pkg/event"
+	"github.com/crossplane/crossplane-runtime/v2/pkg/meta"
 	"github.com/crossplane/crossplane-runtime/v2/pkg/reconciler/managed"
 	"github.com/crossplane/crossplane-runtime/v2/pkg/resource"
 	xpv1 "github.com/crossplane/crossplane/apis/v2/core/v2"
@@ -329,6 +330,11 @@ func (e *external) Disconnect(_ context.Context) error { return nil }
 // compared.
 func (e *external) Observe(ctx context.Context, mg resource.Managed) (managed.ExternalObservation, error) {
 	cr := mg.(*settingsv1beta1.Settings)
+	if meta.WasDeleted(cr) {
+		// Delete leaves LocalAI's settings alone, so there is nothing to wait
+		// for. Reporting them as existing would keep the finalizer forever.
+		return managed.ExternalObservation{ResourceExists: false}, nil
+	}
 	desired, err := parseSettings(cr.Spec.ForProvider.Settings)
 	if err != nil {
 		return managed.ExternalObservation{}, err

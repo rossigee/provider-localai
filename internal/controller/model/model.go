@@ -15,6 +15,7 @@ import (
 
 	xpcontroller "github.com/crossplane/crossplane-runtime/v2/pkg/controller"
 	"github.com/crossplane/crossplane-runtime/v2/pkg/event"
+	"github.com/crossplane/crossplane-runtime/v2/pkg/meta"
 	"github.com/crossplane/crossplane-runtime/v2/pkg/reconciler/managed"
 	"github.com/crossplane/crossplane-runtime/v2/pkg/resource"
 	"github.com/pkg/errors"
@@ -165,6 +166,11 @@ func (e *external) Observe(ctx context.Context, mg resource.Managed) (managed.Ex
 			cr.Status.AtProvider.PendingImportUUID = ""
 			cr.Status.AtProvider.PendingImportSince = ""
 			clients.RecordFirstObservation(&cr.Status.AtProvider.Ownership, cr.Status.AtProvider.Name)
+			if meta.WasDeleted(cr) && !clients.DeletesExternal(cr.Status.AtProvider.Ownership) {
+				// Delete leaves an adopted model in LocalAI. Reporting it as
+				// existing would keep the finalizer forever.
+				return managed.ExternalObservation{ResourceExists: false}, nil
+			}
 			cr.Status.AtProvider.Name = m.Name
 			cr.Status.SetConditions(xpv1.Available())
 			if cr.Spec.ForProvider.Gallery != nil {
