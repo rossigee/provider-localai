@@ -15,13 +15,17 @@ spec:
     # Make this the setup a new chat of the owner starts with.
     default: true
     tools:
-      # Every installed skill that is not a LocalAI built-in, so plain chats
-      # only get the built-ins. Skill ids are layer-qualified.
-      skillsOff:
-        - shared:pr-review
-      # Per-user MCP connectors ("connector:<id>") and model-level servers.
-      mcpOff:
-        - connector:1f2e3d4c5b6a
+      # Switch off every non-builtin skill the owner can see, keeping the
+      # built-ins and the named exceptions. The list is expanded from the live
+      # skill library on every reconcile, so a newly installed skill is
+      # switched off without a change here.
+      skillsOffAll: true
+      skillsOn:
+        - gitops-flow
+      # Same for MCP connectors: every connector off except these.
+      mcpOffAll: true
+      mcpOn:
+        - GitOps · Gitea
       addonsOff:
         - mail
   providerConfigRef:

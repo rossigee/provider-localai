@@ -35,6 +35,34 @@ type ChatSetupTools struct {
 	// +optional
 	// +kubebuilder:validation:MaxItems=200
 	BuiltinsOn []string `json:"builtinsOn,omitempty"`
+
+	// SkillsOffAll switches off every non-builtin skill available to the
+	// owner, except the ones named in SkillsOn. The list is expanded from
+	// LocalAI's live skill library at reconcile time, so a newly installed
+	// skill is switched off without a fixture change. Built-in skills are
+	// never touched.
+	// +optional
+	SkillsOffAll bool `json:"skillsOffAll,omitempty"`
+
+	// SkillsOn are exceptions to SkillsOffAll: skills kept on. An entry
+	// matches a skill's qualified id (e.g. "shared:pr-review") or its plain
+	// name (the name matches every layer with that name). It has no effect
+	// when SkillsOffAll is false.
+	// +optional
+	// +kubebuilder:validation:MaxItems=200
+	SkillsOn []string `json:"skillsOn,omitempty"`
+
+	// MCPOffAll switches off every MCP connector of the owner, except the
+	// ones named in MCPOn. Model-level MCP servers are not touched.
+	// +optional
+	MCPOffAll bool `json:"mcpOffAll,omitempty"`
+
+	// MCPOn are exceptions to MCPOffAll: connectors kept on. An entry
+	// matches a connector's id, its "connector:<id>" form or its name. It has
+	// no effect when MCPOffAll is false.
+	// +optional
+	// +kubebuilder:validation:MaxItems=200
+	MCPOn []string `json:"mcpOn,omitempty"`
 }
 
 // ChatSetupParameters are the desired state of one named setup in a user's

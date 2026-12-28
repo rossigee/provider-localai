@@ -24,12 +24,16 @@ func chatSetup(owner, id, name string, def bool, tools *chatsetupv1beta1.ChatSet
 	}
 }
 
-// fakeLocalAI serves the well-known setups file and records the writes.
+// fakeLocalAI serves the well-known setups file and the owner's tool library,
+// and records the writes.
 type fakeLocalAI struct {
 	mu      sync.Mutex
 	exists  bool
 	version int64
 	doc     setupDoc
+
+	skills     []skillEntry
+	connectors []connectorEntry
 
 	gets, puts  int
 	lastQuery   string
@@ -40,6 +44,14 @@ type fakeLocalAI struct {
 func (f *fakeLocalAI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	switch r.URL.Path {
+	case skillsPath:
+		_ = json.NewEncoder(w).Encode(map[string]any{"skills": f.skills})
+		return
+	case connectorsPath:
+		_ = json.NewEncoder(w).Encode(map[string]any{"connectors": f.connectors})
+		return
+	}
 	f.lastQuery = r.URL.RawQuery
 	switch r.Method {
 	case http.MethodGet:
@@ -282,6 +294,74 @@ func TestInvalidFileIsRefused(t *testing.T) {
 	e := &external{cfg: laiclient.Config{BaseURL: srv.URL + "/"}, httpClient: srv.Client()}
 	if _, err := e.Observe(context.Background(), chatSetup("", "default", "Default", true, nil)); err == nil {
 		t.Fatal("Observe of an invalid file succeeded, want an error (never overwrite it)")
+	}
+}
+
+func TestCreateExpandsAllOff(t *testing.T) {
+	f := &fakeLocalAI{
+		exists: true, version: 1,
+		doc: setupDoc{Setups: []setupEntry{{ID: "other", Name: "Other"}}},
+		skills: []skillEntry{
+			{ID: "shared:a", Name: "a", Layer: "shared"},
+			{ID: "personal:b", Name: "b", Layer: "personal"},
+			{ID: "shared:keep", Name: "keep", Layer: "shared"},
+			{ID: "builtin:load", Name: "load_skill", Layer: "builtin"},
+		},
+		connectors: []connectorEntry{
+			{ID: "c1", Name: "GitOps · Gitea"},
+			{ID: "c2", Name: "agent · Gitea"},
+			{ID: "c3", Name: "Other"},
+		},
+	}
+	e := f.external(t)
+	cr := chatSetup("alice", "default", "Default", true, &chatsetupv1beta1.ChatSetupTools{
+		SkillsOffAll: true,
+		SkillsOn:     []string{"keep", "shared:a"}, // by plain name and by qualified id
+		MCPOffAll:    true,
+		MCPOn:        []string{"GitOps · Gitea", "c3"},
+	})
+	if _, err := e.Create(context.Background(), cr); err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+	doc, _ := f.state()
+	got, ok := findSetup(doc, "default")
+	if !ok {
+		t.Fatal("the managed setup was not written")
+	}
+	if want := []string{"personal:b"}; !equalStrings(got.Tools.SkillsOff, want) {
+		t.Errorf("skills_off = %v, want %v (builtins never touched, exceptions kept)", got.Tools.SkillsOff, want)
+	}
+	if want := []string{"connector:c2"}; !equalStrings(got.Tools.MCPOff, want) {
+		t.Errorf("mcp_off = %v, want %v", got.Tools.MCPOff, want)
+	}
+	obs, err := e.Observe(context.Background(), cr)
+	if err != nil {
+		t.Fatalf("Observe: %v", err)
+	}
+	if !obs.ResourceExists || !obs.ResourceUpToDate {
+		t.Errorf("exists=%v upToDate=%v after Create, want both true", obs.ResourceExists, obs.ResourceUpToDate)
+	}
+}
+
+func TestObserveAllOffDriftsWhenAToolIsAdded(t *testing.T) {
+	f := &fakeLocalAI{
+		exists: true, version: 1,
+		doc: setupDoc{Default: "default", Setups: []setupEntry{{
+			ID: "default", Name: "Default",
+			Tools: &setupTools{SkillsOff: []string{"shared:a"}},
+		}}},
+		skills: []skillEntry{
+			{ID: "shared:a", Name: "a", Layer: "shared"},
+			{ID: "shared:new", Name: "new", Layer: "shared"},
+		},
+	}
+	e := f.external(t)
+	obs, err := e.Observe(context.Background(), chatSetup("", "default", "Default", true, &chatsetupv1beta1.ChatSetupTools{SkillsOffAll: true}))
+	if err != nil {
+		t.Fatalf("Observe: %v", err)
+	}
+	if !obs.ResourceExists || obs.ResourceUpToDate {
+		t.Errorf("exists=%v upToDate=%v, want exists and drift after a new skill appeared", obs.ResourceExists, obs.ResourceUpToDate)
 	}
 }
 
