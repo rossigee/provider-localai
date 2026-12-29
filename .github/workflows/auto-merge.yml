@@ -41,6 +41,7 @@ jobs:
     timeout-minutes: 60
     permissions:
       actions: read
+      checks: read
       contents: write
       pull-requests: write
     env:
@@ -88,27 +89,26 @@ jobs:
         if: steps.strategy.outputs.merge == 'true'
         run: |
           # The repository has no required checks for `gh pr merge --auto` to
-          # wait on. Until the CI run exists and has completed it is pending;
-          # the job timeout ends the wait.
-          while true; do
-            result=$(gh run list --workflow ci.yml --event pull_request \
-              --commit "$HEAD_SHA" --limit 1 --json status,conclusion \
-              --jq '.[] | if .status == "completed" then .conclusion else "pending" end')
-            case "$result" in
-              success)
-                echo "CI passed"
-                exit 0
-                ;;
-              "" | pending)
-                echo "CI has not finished"
-                sleep 30
-                ;;
-              *)
-                echo "::error::CI ended with '$result', not merging"
-                exit 1
-                ;;
-            esac
+          # wait on. The event that started this workflow also started CI.
+          id=$(gh run list --workflow ci.yml --event pull_request \
+            --commit "$HEAD_SHA" --limit 1 --json databaseId --jq '.[].databaseId')
+          if [ -z "$id" ]; then
+            echo "::error::No CI run for $HEAD_SHA, not merging"
+            exit 1
+          fi
+          gh run watch "$id" --interval 30 --exit-status
+
+          # A run whose jobs were skipped also ends in success, so each of
+          # these must have run and passed.
+          passed=$(gh run view "$id" --json jobs \
+            --jq '.jobs[] | select(.conclusion == "success") | .name')
+          for job in lint check-diff unit-tests security-scan; do
+            if ! grep -qxF "$job" <<< "$passed"; then
+              echo "::error::CI job '$job' did not pass, not merging"
+              exit 1
+            fi
           done
+          echo "CI passed"
 
       - name: Merge
         if: steps.strategy.outputs.merge == 'true'
