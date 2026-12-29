@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### CI
+
+- Dependabot auto-merge starts again. GitHub blocks `pull_request_target` on public repositories by default, so every run ended in `startup_failure`; the workflow now runs on `pull_request`. It takes the kind of update from `dependabot/fetch-metadata` instead of labels that never existed, waits for the CI run, and merges directly because the repository has no required checks. GitHub Actions updates now need a human, since `GITHUB_TOKEN` cannot merge changes to workflow files.
+
 ### Fixed
 
 - `Skill`: a body that differs only in its line ends or in the whitespace around it is up to date. LocalAI trims the body, and a YAML block scalar ends in a newline, so almost every skill was written again on every poll.
