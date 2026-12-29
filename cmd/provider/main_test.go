@@ -100,10 +100,11 @@ func TestHelpListsEveryFlag(t *testing.T) {
 	}
 
 	// Defaults are asserted only for flags kingpin renders them on. Boolean
-	// flags print bare, with no "=false", so there is nothing to match there.
+	// flags print as --[no-]name, with no "=false", so there is no default to
+	// match there.
 	want := map[string]string{
-		"--debug":                "",
-		"--leader-election":      "",
+		"--[no-]debug":           "",
+		"--[no-]leader-election": "",
 		"--sync":                 "1h",
 		"--poll":                 "1m",
 		"--max-reconcile-rate":   "10",
@@ -122,7 +123,7 @@ func TestHelpListsEveryFlag(t *testing.T) {
 	}
 
 	// Short forms are operator-facing too.
-	for _, short := range []string{"-d, --debug", "-l, --leader-election", "-s, --sync"} {
+	for _, short := range []string{"-d, --[no-]debug", "-l, --[no-]leader-election", "-s, --sync"} {
 		if !strings.Contains(out, short) {
 			t.Errorf("--help does not document the short form %q", short)
 		}
