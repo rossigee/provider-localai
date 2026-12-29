@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### CI
 
+- Dependabot can open pull requests. `dependabot.yml` declared a registry of type `docker`, which is not a valid type, so Dependabot rejected the whole file. The registry was not needed and is gone. The Docker entries now point at the directory that holds the Dockerfile, and the labels are Dependabot's defaults, which it creates itself.
 - Dependabot auto-merge starts again. GitHub blocks `pull_request_target` on public repositories by default, so every run ended in `startup_failure`; the workflow now runs on `pull_request`. It takes the kind of update from `dependabot/fetch-metadata` instead of labels that never existed, waits for the CI run, and merges directly because the repository has no required checks. GitHub Actions updates now need a human, since `GITHUB_TOKEN` cannot merge changes to workflow files.
 
 ### Fixed
