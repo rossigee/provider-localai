@@ -232,3 +232,32 @@ func TestDeleteToleratesMissingSkill(t *testing.T) {
 		t.Fatalf("Delete of an already-gone skill returned %v, want nil", err)
 	}
 }
+
+func TestObserveIgnoresWhitespaceLocalAITrims(t *testing.T) {
+	const stored = `{"name":"research","layer":"personal","description":"","body":"# Title\n\nText","editable":true}`
+	for name, tc := range map[string]struct {
+		content  string
+		upToDate bool
+	}{
+		"block scalar newline": {"# Title\n\nText\n", true},
+		"windows line ends":    {"# Title\r\n\r\nText\r\n", true},
+		"same text":            {"# Title\n\nText", true},
+		"inner blank line":     {"# Title\nText\n", false},
+		"changed word":         {"# Title\n\nTexts\n", false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			e := skillExternal(t, func(w http.ResponseWriter, _ *http.Request) {
+				_, _ = io.WriteString(w, stored)
+			})
+			cr := skillCR("research")
+			cr.Spec.ForProvider.Content = tc.content
+			obs, err := e.Observe(context.Background(), cr)
+			if err != nil {
+				t.Fatalf("Observe: %v", err)
+			}
+			if !obs.ResourceExists || obs.ResourceUpToDate != tc.upToDate {
+				t.Errorf("observation = %+v, want existing and up to date = %v", obs, tc.upToDate)
+			}
+		})
+	}
+}

@@ -3,6 +3,7 @@ package skill
 import (
 	"context"
 	"net/url"
+	"strings"
 
 	xpcontroller "github.com/crossplane/crossplane-runtime/v2/pkg/controller"
 	"github.com/crossplane/crossplane-runtime/v2/pkg/event"
@@ -152,8 +153,15 @@ func (e *external) Observe(ctx context.Context, mg resource.Managed) (managed.Ex
 	cr.Status.AtProvider.Name = s.Name
 	cr.Status.AtProvider.ProjectID = p.ProjectID
 	cr.Status.SetConditions(xpv1.Available())
-	upToDate := s.Body == p.Content && s.Description == p.Description
+	upToDate := bodyOf(s.Body) == bodyOf(p.Content) && s.Description == p.Description
 	return managed.ExternalObservation{ResourceExists: true, ResourceUpToDate: upToDate}, nil
+}
+
+// bodyOf is a skill body as LocalAI reports it: with LF line ends and without
+// the whitespace around it. A YAML block scalar ends in a newline, so an exact
+// comparison would never match and every poll would write the skill again.
+func bodyOf(s string) string {
+	return strings.TrimSpace(strings.ReplaceAll(s, "\r\n", "\n"))
 }
 
 // Create saves the skill in its layer.

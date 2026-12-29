@@ -145,7 +145,7 @@ func agentUpToDate(cr *agentv1beta1.Agent, a *laiclient.Agent) bool {
 	if p.Connections != nil && !sameConnections(p.Connections, a.Connections) {
 		return false
 	}
-	return folderUpToDate(p.Folder, a.Folder)
+	return folderUpToDate(p.Folder, a.Folder, p.ProjectID != "")
 }
 
 // networkOf is the network preset LocalAI applies when none is set.
@@ -158,9 +158,11 @@ func networkOf(n string) string {
 
 // folderUpToDate compares the desired folder with the one LocalAI reports. The
 // mode is compared only when the spec sets one, because LocalAI picks a default.
-func folderUpToDate(want *agentv1beta1.AgentFolder, got *laiclient.AgentFolder) bool {
+// LocalAI gives every agent of a project the folder of the project, so a spec
+// without a folder matches whatever a project agent has.
+func folderUpToDate(want *agentv1beta1.AgentFolder, got *laiclient.AgentFolder, inProject bool) bool {
 	if want == nil {
-		return got == nil
+		return got == nil || inProject
 	}
 	if got == nil || got.Path != want.Path {
 		return false

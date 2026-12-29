@@ -3,6 +3,7 @@ package agent
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -593,5 +594,37 @@ func TestCreateOmitsUnsetConnections(t *testing.T) {
 	cr := agentCR("reviewer")
 	if _, err := e.Create(context.Background(), cr); err != nil {
 		t.Fatalf("Create: %v", err)
+	}
+}
+
+func TestObserveFolderDrift(t *testing.T) {
+	const reported = `{"id":"a1","name":"reviewer","model":"m1","instructions":"review things","mcp_servers":[],"addons":[],` +
+		`"collections":["docs"],"skills":[],"network":"off","folder":{"path":"/Projects/x/files","mode":"write"},"project_id":%q}`
+	for name, tc := range map[string]struct {
+		project  string
+		folder   *agentv1beta1.AgentFolder
+		upToDate bool
+	}{
+		"project folder without a spec folder": {"p1", nil, true},
+		"matching spec folder in a project":    {"p1", &agentv1beta1.AgentFolder{Path: "/Projects/x/files"}, true},
+		"other spec folder in a project":       {"p1", &agentv1beta1.AgentFolder{Path: "/Projects/y/files"}, false},
+		"unexpected folder outside a project":  {"", nil, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			e, _ := agentExternal(t, func(w http.ResponseWriter, _ *http.Request) {
+				_, _ = fmt.Fprintf(w, reported, tc.project)
+			})
+			cr := agentCR("reviewer")
+			cr.Spec.ForProvider.ProjectID = tc.project
+			cr.Spec.ForProvider.Folder = tc.folder
+			meta.SetExternalName(cr, "a1")
+			obs, err := e.Observe(context.Background(), cr)
+			if err != nil {
+				t.Fatalf("Observe: %v", err)
+			}
+			if !obs.ResourceExists || obs.ResourceUpToDate != tc.upToDate {
+				t.Errorf("observation = %+v, want existing and up to date = %v", obs, tc.upToDate)
+			}
+		})
 	}
 }
