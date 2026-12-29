@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- `Skill`: a body that differs only in its line ends or in the whitespace around it is up to date. LocalAI trims the body, and a YAML block scalar ends in a newline, so almost every skill was written again on every poll.
+- `Agent`: a project agent without `folder` is up to date. LocalAI gives it the folder of the project, which was read as drift, so every such agent was written again on every poll.
+
 ## [0.24.0] - 2026-12-28
 
 ### Added

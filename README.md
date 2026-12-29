@@ -234,7 +234,8 @@ as they are configured in the model's MCP configuration, so no URL or token
 is set on the agent.
 
 Changes to any field are pushed on the next reconcile. A folder is set with
-`folder.path` and an optional `folder.mode`.
+`folder.path` and an optional `folder.mode`. An agent with a `projectId` and no
+`folder` works in the folder LocalAI gives it for that project.
 
 Agents and skills belong to the user behind the API key. Use an API key issued
 to a dedicated service user so provider-managed agents stay separate from
