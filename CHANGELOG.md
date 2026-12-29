@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `kingpin`, which parses the command line, comes from its current module path `github.com/alecthomas/kingpin/v2` (v2.4.0, previously v2.2.6). Dependabot reported an error for the old path on every run.
 - `Skill`: a body that differs only in its line ends or in the whitespace around it is up to date. LocalAI trims the body, and a YAML block scalar ends in a newline, so almost every skill was written again on every poll.
 - `Agent`: a project agent without `folder` is up to date. LocalAI gives it the folder of the project, which was read as drift, so every such agent was written again on every poll.
 - Deleting a `Settings`, an adopted `Model` or a `Collection` no longer hangs. Delete deliberately leaves the settings, the adopted model and the collection in LocalAI, but Observe went on reporting them as existing, so the finalizer was never removed and the delete was retried about once a minute. A `Collection` is released once none of its spec sources are followed.
