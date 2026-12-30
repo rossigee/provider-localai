@@ -4,6 +4,7 @@ import (
 	agentv1beta1 "github.com/rossigee/provider-localai/apis/agent/v1beta1"
 	agenttaskv1beta1 "github.com/rossigee/provider-localai/apis/agenttask/v1beta1"
 	backendv1beta1 "github.com/rossigee/provider-localai/apis/backend/v1beta1"
+	brandingassetv1beta1 "github.com/rossigee/provider-localai/apis/brandingasset/v1beta1"
 	chatsetupv1beta1 "github.com/rossigee/provider-localai/apis/chatsetup/v1beta1"
 	collectionv1beta1 "github.com/rossigee/provider-localai/apis/collection/v1beta1"
 	kubernetesconnectionv1beta1 "github.com/rossigee/provider-localai/apis/kubernetesconnection/v1beta1"
@@ -21,6 +22,7 @@ func init() {
 	AddToSchemes = append(AddToSchemes,
 		agentv1beta1.AddToScheme,
 		backendv1beta1.AddToScheme,
+		brandingassetv1beta1.AddToScheme,
 		chatsetupv1beta1.AddToScheme,
 		agenttaskv1beta1.AddToScheme,
 		collectionv1beta1.AddToScheme,

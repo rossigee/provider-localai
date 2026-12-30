@@ -13,11 +13,11 @@ models and settings.
 
 ## Container Registry
 
-- **Primary**: `ghcr.io/rossigee/provider-localai:v0.23.1`
+- **Primary**: `ghcr.io/rossigee/provider-localai:v0.25.0`
 
 ## Features
 
-- Manages `Agent`, `Skill`, `Model`, `Settings`, `ChatSetup`, `MailConnection` and `KubernetesConnection` resources
+- Manages `Agent`, `Skill`, `Model`, `Settings`, `ChatSetup`, `BrandingAsset`, `MailConnection` and `KubernetesConnection` resources
 - Authenticates with a static LocalAI API key, the credential shape the rest
   of the fleet uses
 - Verifies the LocalAI endpoint against a private CA rather than skipping
@@ -36,7 +36,7 @@ models and settings.
 ### Installation
 
 ```bash
-kubectl crossplane install provider ghcr.io/rossigee/provider-localai:v0.23.1
+kubectl crossplane install provider ghcr.io/rossigee/provider-localai:v0.25.0
 ```
 
 ### Configuration
@@ -174,8 +174,9 @@ It covers runtime tuning (`watchdog_*`, `threads`, `context_size`, `f16`,
 `shared_pages_enabled`, `user_page_shares_enabled`), response-store retention
 (`open_responses_store_ttl`), `debug`, and the instance branding
 (`instance_name`, `instance_tagline`, `logo_file`, `logo_horizontal_file`,
-`favicon_file`). Branding filename keys must be plain basenames (no path
-separators); an empty string resets to the built-in default. Keys are
+`favicon_file`). LocalAI ignores the three filename keys here, so a Settings
+that sets one to anything but the uploaded name is posted again on every poll.
+Leave them out and manage the images with a `BrandingAsset`. Keys are
 type-checked: booleans, 0-1 fractions, non-negative integers and Go duration
 strings are validated, so a wrong-typed value is rejected rather than silently
 ignored.
@@ -201,6 +202,18 @@ The provider records a hash of the settings it last applied in
 the settings again. Settings changed directly in LocalAI are not detected,
 because the provider does not read settings back. Deleting the resource does
 not revert LocalAI's settings.
+
+### Branding images
+
+A BrandingAsset uploads one image, `logo`, `logo_horizontal` or `favicon`, from a
+ConfigMap in its own namespace. `examples/brandingasset.yaml` shows one. The
+extension of the ConfigMap key gives the image type: `.svg`, `.png`, `.jpg`,
+`.jpeg`, `.webp` or `.ico`.
+
+On each poll the provider compares the image LocalAI serves with the ConfigMap,
+and uploads it again when it is missing or different. Deleting the resource
+returns LocalAI to its default image. Use one BrandingAsset per kind and
+instance: two that manage the same image overwrite each other.
 
 ## Usage
 

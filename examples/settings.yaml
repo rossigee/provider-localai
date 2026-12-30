@@ -9,8 +9,6 @@ spec:
     # saved settings. Keys not listed here are left unchanged.
     settings: |
       {"watchdog_idle_timeout": "15m", "threads": 8,
-       "instance_name": "My LocalAI", "instance_tagline": "Fast local inference",
-       "logo_file": "logo.png", "logo_horizontal_file": "logo_horizontal.svg",
-       "favicon_file": "favicon.ico"}
+       "instance_name": "My LocalAI", "instance_tagline": "Fast local inference"}
   providerConfigRef:
     name: localai

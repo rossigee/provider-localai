@@ -19,6 +19,7 @@ resource accepts, blocks, or excludes.
 | `/api/chats/triggers` | `triggers.localai.m.crossplane.io` | `internal/controller/trigger` | get, create, update, delete (raw HTTP) | No list. `acts` and `source_chat_id` are not in localai-client, so the controller sends them itself |
 | `/api/backends` + install/delete/jobs | `backends.localai.m.crossplane.io` | `internal/controller/backend` | list, install, delete, job status | `PendingJobID` tracked |
 | `/api/settings` | `settings.localai.m.crossplane.io` | `internal/controller/settings` | GET + POST (allow-listed keys only) | See settings coverage below |
+| `/api/branding/asset/{kind}` | `brandingassets.brandingasset.localai.m.crossplane.io` | `internal/controller/brandingasset` | upload, delete, read (`GET /branding/asset/{kind}`) | One image per resource, from a ConfigMap. The uploaded file name is read from `GET /api/settings` |
 | `/api/chats/connectors` (kind `mail`) | `mailconnections.localai.m.crossplane.io` | `internal/controller/mailconnection` | get, create, update, delete, test (`POST .../test`) | Tool-only binding: `enabled` and `accept_any` are never sent. Duplicate names are adopted by lookup |
 | `/api/chats/connectors` (kind `kubernetes`) | `kubernetesconnections.localai.m.crossplane.io` | `internal/controller/kubernetesconnection` | get, create, update, delete, test (`POST .../test`) | `resources` names `<server>#context=<name>`. Duplicate names are adopted by lookup |
 | `/api/chats/wellknown/setups` | `chatsetups.chatsetup.localai.m.crossplane.io` | `internal/controller/chatsetup` | GET + PUT (one named setup) | `spec.forProvider.owner` sends `user_id` for admin impersonation; other setups in the file are preserved |
@@ -81,7 +82,7 @@ Every other `chats_*` key is rejected.
 |-----|------|------------|
 | `instance_name` | text | string, ≤256 chars, no control characters |
 | `instance_tagline` | text | string, ≤256 chars, no control characters |
-| `logo_file` | filename | plain basename (no `/`, `\`, `.`, `..`), ≤128 chars, empty resets to default |
+| `logo_file` | filename | plain basename (no `/`, `\`, `.`, `..`), ≤128 chars. LocalAI ignores it here: use a `BrandingAsset` |
 | `logo_horizontal_file` | filename | same as `logo_file` |
 | `favicon_file` | filename | same as `logo_file` |
 
@@ -112,7 +113,7 @@ A LocalAI resource is considered covered when it has:
 3. registration in `apis/apis.go` (`AddToScheme`),
 4. generation verified by `make generate` (CI `check-diff` job).
 
-All eleven managed resources above (including `MailConnection` and
+All managed resources above (including `MailConnection` and
 `KubernetesConnection`) satisfy (1)–(4). The only surface that is intentionally
 partial is `Settings` /api/settings keys, as documented above.
 

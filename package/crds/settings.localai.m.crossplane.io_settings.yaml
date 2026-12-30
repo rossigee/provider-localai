@@ -58,9 +58,9 @@ spec:
                       (home_page_area_enabled, shared_pages_enabled, user_page_shares_enabled),
                       tracing bounds (tracing_max_items, tracing_max_body_bytes) and the
                       instance branding (instance_name, instance_tagline, logo_file,
-                      logo_horizontal_file and favicon_file). Branding filename keys must be
-                      plain basenames (no separators or traversal); an empty string clears the
-                      custom asset back to the built-in default. Keys are type-checked.
+                      logo_horizontal_file and favicon_file). LocalAI ignores the three filename
+                      keys here: it sets them only when an image is uploaded, so manage images
+                      with a BrandingAsset and leave these keys out. Keys are type-checked.
                     type: string
                 required:
                 - settings
