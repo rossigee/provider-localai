@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `Trigger` `toolBudget`: a declarative tool budget for a trigger's no-agent runs. When set, the provider creates and maintains a dedicated source chat carrying the budget's switches and points `sourceChatId` at it, so the run inherits the budget instead of every installed skill. The `skillsOffAll`/`mcpOffAll` policies expand from the owner's live skill and connector library on every reconcile (with `skillsOn`/`mcpOn` exceptions), so a newly installed tool is switched off and a deleted, adopted or drifted source chat is repaired without a fixture change. The expansion is shared with `ChatSetup` via a new internal `toolbudget` package.
+
 ## [0.25.0] - 2026-12-30
 
 ### Added

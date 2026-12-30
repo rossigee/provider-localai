@@ -118,6 +118,76 @@ spec:
                     description: TimeZone is the IANA time zone the schedule is read
                       in.
                     type: string
+                  toolBudget:
+                    description: |-
+                      ToolBudget declares the tool switches a no-agent run of this trigger
+                      inherits. When set, the provider creates and maintains a dedicated
+                      source chat carrying these switches and points SourceChatID at it, so
+                      the run inherits the budget instead of every installed skill. The
+                      all-off policies are expanded from the owner's live skill and connector
+                      library on every reconcile, so a newly installed tool is switched off
+                      without a fixture change, and a deleted or drifted source chat is
+                      repaired. Setting ToolBudget supersedes SourceChatID: the provider owns
+                      the source chat and overwrites any hand-set value. Leaving both unset
+                      preserves the previous behaviour (the run inherits everything).
+                    properties:
+                      addonsOff:
+                        description: AddonsOff are add-on ids switched off (e.g. "mail",
+                          "kubernetes").
+                        items:
+                          type: string
+                        maxItems: 200
+                        type: array
+                      mcpOff:
+                        description: |-
+                          MCPOff are MCP servers and connectors switched off. A connector is
+                          "connector:<id>"; any other entry is a model-level server name.
+                        items:
+                          type: string
+                        maxItems: 200
+                        type: array
+                      mcpOffAll:
+                        description: |-
+                          MCPOffAll switches off every MCP connector of the trigger's owner,
+                          except the ones named in MCPOn. Model-level MCP servers are not
+                          touched.
+                        type: boolean
+                      mcpOn:
+                        description: |-
+                          MCPOn are exceptions to MCPOffAll: connectors kept on. An entry
+                          matches a connector's id, its "connector:<id>" form or its name. It
+                          has no effect when MCPOffAll is false.
+                        items:
+                          type: string
+                        maxItems: 200
+                        type: array
+                      skillsOff:
+                        description: |-
+                          SkillsOff are skill ids switched off, qualified as LocalAI names them
+                          (e.g. "shared:pr-review", "personal:notes").
+                        items:
+                          type: string
+                        maxItems: 200
+                        type: array
+                      skillsOffAll:
+                        description: |-
+                          SkillsOffAll switches off every non-builtin skill available to the
+                          trigger's owner, except the ones named in SkillsOn. The list is
+                          expanded from LocalAI's live skill library at reconcile time, so a
+                          newly installed skill is switched off without a fixture change.
+                          Built-in skills are never touched.
+                        type: boolean
+                      skillsOn:
+                        description: |-
+                          SkillsOn are exceptions to SkillsOffAll: skills kept on. An entry
+                          matches a skill's qualified id (e.g. "shared:pr-review") or its plain
+                          name (the name matches every layer with that name). It has no effect
+                          when SkillsOffAll is false.
+                        items:
+                          type: string
+                        maxItems: 200
+                        type: array
+                    type: object
                 required:
                 - kind
                 - name

@@ -52,6 +52,19 @@ type TriggerParameters struct {
 	// +optional
 	SourceChatID string `json:"sourceChatId,omitempty"`
 
+	// ToolBudget declares the tool switches a no-agent run of this trigger
+	// inherits. When set, the provider creates and maintains a dedicated
+	// source chat carrying these switches and points SourceChatID at it, so
+	// the run inherits the budget instead of every installed skill. The
+	// all-off policies are expanded from the owner's live skill and connector
+	// library on every reconcile, so a newly installed tool is switched off
+	// without a fixture change, and a deleted or drifted source chat is
+	// repaired. Setting ToolBudget supersedes SourceChatID: the provider owns
+	// the source chat and overwrites any hand-set value. Leaving both unset
+	// preserves the previous behaviour (the run inherits everything).
+	// +optional
+	ToolBudget *ToolBudget `json:"toolBudget,omitempty"`
+
 	// Enabled, when unset, is enabled, LocalAI's default.
 	// +optional
 	Enabled *bool `json:"enabled,omitempty"`
@@ -70,6 +83,59 @@ type TriggerParameters struct {
 	// ProviderConfig's API key. Empty keeps the previous behavior.
 	// +optional
 	Owner string `json:"owner,omitempty"`
+}
+
+// ToolBudget is the set of tool switches a trigger's no-agent run inherits,
+// via the provider-managed source chat. It mirrors the ChatSetup tools shape:
+// the explicit off lists name tools switched off, and the all-off policies
+// expand from the owner's live library at reconcile time. Built-in skill
+// groups are never switched off.
+type ToolBudget struct {
+	// SkillsOff are skill ids switched off, qualified as LocalAI names them
+	// (e.g. "shared:pr-review", "personal:notes").
+	// +optional
+	// +kubebuilder:validation:MaxItems=200
+	SkillsOff []string `json:"skillsOff,omitempty"`
+
+	// MCPOff are MCP servers and connectors switched off. A connector is
+	// "connector:<id>"; any other entry is a model-level server name.
+	// +optional
+	// +kubebuilder:validation:MaxItems=200
+	MCPOff []string `json:"mcpOff,omitempty"`
+
+	// AddonsOff are add-on ids switched off (e.g. "mail", "kubernetes").
+	// +optional
+	// +kubebuilder:validation:MaxItems=200
+	AddonsOff []string `json:"addonsOff,omitempty"`
+
+	// SkillsOffAll switches off every non-builtin skill available to the
+	// trigger's owner, except the ones named in SkillsOn. The list is
+	// expanded from LocalAI's live skill library at reconcile time, so a
+	// newly installed skill is switched off without a fixture change.
+	// Built-in skills are never touched.
+	// +optional
+	SkillsOffAll bool `json:"skillsOffAll,omitempty"`
+
+	// SkillsOn are exceptions to SkillsOffAll: skills kept on. An entry
+	// matches a skill's qualified id (e.g. "shared:pr-review") or its plain
+	// name (the name matches every layer with that name). It has no effect
+	// when SkillsOffAll is false.
+	// +optional
+	// +kubebuilder:validation:MaxItems=200
+	SkillsOn []string `json:"skillsOn,omitempty"`
+
+	// MCPOffAll switches off every MCP connector of the trigger's owner,
+	// except the ones named in MCPOn. Model-level MCP servers are not
+	// touched.
+	// +optional
+	MCPOffAll bool `json:"mcpOffAll,omitempty"`
+
+	// MCPOn are exceptions to MCPOffAll: connectors kept on. An entry
+	// matches a connector's id, its "connector:<id>" form or its name. It
+	// has no effect when MCPOffAll is false.
+	// +optional
+	// +kubebuilder:validation:MaxItems=200
+	MCPOn []string `json:"mcpOn,omitempty"`
 }
 
 // TriggerObservation is the state LocalAI reports for the trigger.

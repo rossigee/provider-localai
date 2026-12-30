@@ -84,8 +84,51 @@ func (in *TriggerSpec) DeepCopyInto(out *TriggerSpec) {
 		*out = make([]string, len(*in))
 		copy(*out, *in)
 	}
+	if in.ForProvider.ToolBudget != nil {
+		out.ForProvider.ToolBudget = in.ForProvider.ToolBudget.DeepCopy()
+	}
 }
 
 func (in *TriggerStatus) DeepCopyInto(out *TriggerStatus) {
 	*out = *in
+}
+
+// DeepCopyInto copies the receiver into out. in must be non-nil.
+func (in *ToolBudget) DeepCopyInto(out *ToolBudget) {
+	*out = *in
+	if in.SkillsOff != nil {
+		in, out := &in.SkillsOff, &out.SkillsOff
+		*out = make([]string, len(*in))
+		copy(*out, *in)
+	}
+	if in.MCPOff != nil {
+		in, out := &in.MCPOff, &out.MCPOff
+		*out = make([]string, len(*in))
+		copy(*out, *in)
+	}
+	if in.AddonsOff != nil {
+		in, out := &in.AddonsOff, &out.AddonsOff
+		*out = make([]string, len(*in))
+		copy(*out, *in)
+	}
+	if in.SkillsOn != nil {
+		in, out := &in.SkillsOn, &out.SkillsOn
+		*out = make([]string, len(*in))
+		copy(*out, *in)
+	}
+	if in.MCPOn != nil {
+		in, out := &in.MCPOn, &out.MCPOn
+		*out = make([]string, len(*in))
+		copy(*out, *in)
+	}
+}
+
+// DeepCopy creates a new ToolBudget.
+func (in *ToolBudget) DeepCopy() *ToolBudget {
+	if in == nil {
+		return nil
+	}
+	out := new(ToolBudget)
+	in.DeepCopyInto(out)
+	return out
 }

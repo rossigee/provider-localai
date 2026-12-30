@@ -193,9 +193,17 @@ func (e *external) Observe(ctx context.Context, mg resource.Managed) (managed.Ex
 	cr.Status.AtProvider.Owner = cr.Spec.ForProvider.Owner
 	cr.Status.AtProvider.SourceChatID = t.SourceChatID
 	cr.Status.SetConditions(xpv1.Available())
+	upToDate := triggerUpToDate(cr, t)
+	if upToDate && cr.Spec.ForProvider.ToolBudget != nil {
+		inSync, err := e.budgetChatInSync(ctx, cr, t)
+		if err != nil {
+			return managed.ExternalObservation{}, err
+		}
+		upToDate = inSync
+	}
 	return managed.ExternalObservation{
 		ResourceExists:   true,
-		ResourceUpToDate: triggerUpToDate(cr, t),
+		ResourceUpToDate: upToDate,
 	}, nil
 }
 
@@ -214,7 +222,10 @@ func triggerUpToDate(cr *triggerv1beta1.Trigger, t *triggerState) bool {
 	if p.DailyCap != 0 && t.DailyCap != p.DailyCap {
 		return false
 	}
-	if p.SourceChatID != "" && t.SourceChatID != p.SourceChatID {
+	// When ToolBudget is set the provider owns the source chat (it creates and
+	// maintains it), so the spec's SourceChatID is not compared here; the
+	// budget-chat check in Observe covers that source chat instead.
+	if p.SourceChatID != "" && p.ToolBudget == nil && t.SourceChatID != p.SourceChatID {
 		return false
 	}
 	if p.Acts != nil && !sameActs(p.Acts, t.Acts) {
@@ -278,12 +289,21 @@ func triggerWrite(cr *triggerv1beta1.Trigger) triggerBody {
 // Create saves the trigger and records its LocalAI ID as the external name.
 func (e *external) Create(ctx context.Context, mg resource.Managed) (managed.ExternalCreation, error) {
 	cr := mg.(*triggerv1beta1.Trigger)
+	body := triggerWrite(cr)
+	if cr.Spec.ForProvider.ToolBudget != nil {
+		chatID, err := e.ensureBudgetChat(ctx, cr, "")
+		if err != nil {
+			return managed.ExternalCreation{}, err
+		}
+		body.SourceChatID = &chatID
+	}
 	var t triggerState
-	if err := e.do(ctx, http.MethodPost, withOwner("/api/chats/triggers", cr.Spec.ForProvider.Owner), triggerWrite(cr), &t); err != nil {
+	if err := e.do(ctx, http.MethodPost, withOwner("/api/chats/triggers", cr.Spec.ForProvider.Owner), body, &t); err != nil {
 		return managed.ExternalCreation{}, errors.Wrap(err, errCreateTrigger)
 	}
 	meta.SetExternalName(cr, t.ID)
 	cr.Status.AtProvider.ID = t.ID
+	cr.Status.AtProvider.SourceChatID = t.SourceChatID
 	return managed.ExternalCreation{}, nil
 }
 
@@ -291,8 +311,16 @@ func (e *external) Create(ctx context.Context, mg resource.Managed) (managed.Ext
 // trigger, so the full desired state is sent.
 func (e *external) Update(ctx context.Context, mg resource.Managed) (managed.ExternalUpdate, error) {
 	cr := mg.(*triggerv1beta1.Trigger)
+	body := triggerWrite(cr)
+	if cr.Spec.ForProvider.ToolBudget != nil {
+		chatID, err := e.ensureBudgetChat(ctx, cr, cr.Status.AtProvider.SourceChatID)
+		if err != nil {
+			return managed.ExternalUpdate{}, err
+		}
+		body.SourceChatID = &chatID
+	}
 	path := withOwner("/api/chats/triggers/"+url.PathEscape(meta.GetExternalName(cr)), cr.Spec.ForProvider.Owner)
-	if err := e.do(ctx, http.MethodPut, path, triggerWrite(cr), nil); err != nil {
+	if err := e.do(ctx, http.MethodPut, path, body, nil); err != nil {
 		return managed.ExternalUpdate{}, errors.Wrap(err, errUpdateTrigger)
 	}
 	return managed.ExternalUpdate{}, nil
@@ -308,6 +336,15 @@ func (e *external) Delete(ctx context.Context, mg resource.Managed) (managed.Ext
 	err := e.do(ctx, http.MethodDelete, withOwner("/api/chats/triggers/"+url.PathEscape(id), cr.Spec.ForProvider.Owner), nil, nil)
 	if err != nil && !laiclient.IsNotFound(err) {
 		return managed.ExternalDelete{}, errors.Wrap(err, errDeleteTrigger)
+	}
+	// Remove the managed budget chat too, so deleting the trigger does not
+	// leak it. Best-effort ordering: the trigger is already gone, and a failed
+	// chat delete is retried on the next Delete (the trigger DELETE is a 404
+	// no-op by then).
+	if cr.Spec.ForProvider.ToolBudget != nil {
+		if err := e.deleteBudgetChat(ctx, cr.Spec.ForProvider.Owner, cr.Status.AtProvider.SourceChatID); err != nil {
+			return managed.ExternalDelete{}, err
+		}
 	}
 	return managed.ExternalDelete{}, nil
 }
