@@ -13,7 +13,7 @@ models and settings.
 
 ## Container Registry
 
-- **Primary**: `ghcr.io/rossigee/provider-localai:v0.23.1`
+- **Primary**: `ghcr.io/rossigee/provider-localai:v0.25.0`
 
 ## Features
 
@@ -36,7 +36,7 @@ models and settings.
 ### Installation
 
 ```bash
-kubectl crossplane install provider ghcr.io/rossigee/provider-localai:v0.23.1
+kubectl crossplane install provider ghcr.io/rossigee/provider-localai:v0.25.0
 ```
 
 ### Configuration
