@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `BrandingAsset` managed resource (`brandingasset.localai.m.crossplane.io/v1beta1`): uploads the logo, horizontal logo or favicon of a LocalAI instance from a ConfigMap in its own namespace, and uploads it again when LocalAI has lost or replaced it. Deleting the resource returns LocalAI to its default image.
+
+### Changed
+
+- The documentation of `Settings` says that `logo_file`, `logo_horizontal_file` and `favicon_file` have no effect. LocalAI ignores them in `POST /api/settings`, so a `Settings` that names an image nobody uploaded was posted again on every poll. Manage images with a `BrandingAsset` and remove these keys; a later release will reject them.
+
 ## [0.24.1] - 2026-12-30
 
 ### Changed

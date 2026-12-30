@@ -1,0 +1,29 @@
+# The logo of a LocalAI instance, uploaded from a ConfigMap and uploaded again if
+# it is lost or replaced. Use one BrandingAsset for each kind: logo,
+# logo_horizontal and favicon.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: localai-branding
+  namespace: crossplane-system
+data:
+  # The extension of the key gives the image type. Put images that are not text,
+  # such as .png, in binaryData.
+  logo.svg: |
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><circle cx="5" cy="5" r="4"/></svg>
+---
+apiVersion: brandingasset.localai.m.crossplane.io/v1beta1
+kind: BrandingAsset
+metadata:
+  name: localai-logo
+  namespace: crossplane-system
+spec:
+  forProvider:
+    kind: logo
+    # The ConfigMap must be in the namespace of the BrandingAsset.
+    configMapRef:
+      name: localai-branding
+      key: logo.svg
+  providerConfigRef:
+    name: localai
+    kind: ProviderConfig

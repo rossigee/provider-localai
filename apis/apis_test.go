@@ -8,6 +8,7 @@ import (
 	agentv1beta1 "github.com/rossigee/provider-localai/apis/agent/v1beta1"
 	agenttaskv1beta1 "github.com/rossigee/provider-localai/apis/agenttask/v1beta1"
 	backendv1beta1 "github.com/rossigee/provider-localai/apis/backend/v1beta1"
+	brandingassetv1beta1 "github.com/rossigee/provider-localai/apis/brandingasset/v1beta1"
 	collectionv1beta1 "github.com/rossigee/provider-localai/apis/collection/v1beta1"
 	projectv1beta1 "github.com/rossigee/provider-localai/apis/project/v1beta1"
 	modelv1beta1 "github.com/rossigee/provider-localai/apis/model/v1beta1"
@@ -47,6 +48,8 @@ func TestAddToSchemeRegistersEveryAPIType(t *testing.T) {
 		&triggerv1beta1.TriggerList{},
 		&backendv1beta1.Backend{},
 		&backendv1beta1.BackendList{},
+		&brandingassetv1beta1.BrandingAsset{},
+		&brandingassetv1beta1.BrandingAssetList{},
 	}
 	for _, obj := range objects {
 		gvks, _, err := s.ObjectKinds(obj)
