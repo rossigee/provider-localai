@@ -8,7 +8,6 @@ import (
 	"net/http"
 	"net/url"
 	"reflect"
-	"sort"
 	"strconv"
 	"strings"
 
@@ -26,6 +25,7 @@ import (
 	chatsetupv1beta1 "github.com/rossigee/provider-localai/apis/chatsetup/v1beta1"
 	"github.com/rossigee/provider-localai/internal/clients"
 	"github.com/rossigee/provider-localai/internal/controller/shared"
+	"github.com/rossigee/provider-localai/internal/toolbudget"
 )
 
 const (
@@ -38,10 +38,6 @@ const (
 
 	// setupsPath is the well-known file of a user's saved new-chat setups.
 	setupsPath = "/api/chats/wellknown/setups"
-	// skillsPath and connectorsPath are the owner's live tool library, read
-	// to expand the all-off policies.
-	skillsPath     = "/api/chats/skills"
-	connectorsPath = "/api/chats/mcp-connectors"
 
 	// maxSetups is the file schema's limit of named setups.
 	maxSetups = 50
@@ -121,27 +117,6 @@ type wellKnownFile struct {
 	Valid   *bool           `json:"valid"`
 	Errors  []string        `json:"errors"`
 	Data    json.RawMessage `json:"data"`
-}
-
-// skillEntry is one skill in LocalAI's layered library.
-type skillEntry struct {
-	ID    string `json:"id"`
-	Name  string `json:"name"`
-	Layer string `json:"layer"`
-}
-
-type skillsList struct {
-	Skills []skillEntry `json:"skills"`
-}
-
-// connectorEntry is one per-user MCP connector.
-type connectorEntry struct {
-	ID   string `json:"id"`
-	Name string `json:"name"`
-}
-
-type connectorsList struct {
-	Connectors []connectorEntry `json:"connectors"`
 }
 
 type external struct {
@@ -234,84 +209,58 @@ func (e *external) put(ctx context.Context, owner string, doc setupDoc, version 
 		map[string]any{"replace": true, "values": doc}, version, nil)
 }
 
-// sortedSet returns the values as a sorted, de-duplicated set, with empty
-// entries dropped. A nil result means no entries.
-func sortedSet(in []string) []string {
-	var out []string
-	seen := map[string]bool{}
-	for _, v := range in {
-		if v == "" || seen[v] {
-			continue
-		}
-		seen[v] = true
-		out = append(out, v)
-	}
-	sort.Strings(out)
-	return out
-}
-
 func normalizeTools(t *setupTools) setupTools {
 	if t == nil {
 		return setupTools{}
 	}
 	return setupTools{
-		BuiltinsOff: sortedSet(t.BuiltinsOff),
-		BuiltinsOn:  sortedSet(t.BuiltinsOn),
-		AddonsOff:   sortedSet(t.AddonsOff),
-		MCPOff:      sortedSet(t.MCPOff),
-		SkillsOff:   sortedSet(t.SkillsOff),
+		BuiltinsOff: toolbudget.SortedSet(t.BuiltinsOff),
+		BuiltinsOn:  toolbudget.SortedSet(t.BuiltinsOn),
+		AddonsOff:   toolbudget.SortedSet(t.AddonsOff),
+		MCPOff:      toolbudget.SortedSet(t.MCPOff),
+		SkillsOff:   toolbudget.SortedSet(t.SkillsOff),
 	}
 }
 
 // expandTools resolves the all-off policies against the owner's live tool
-// library. The result is sorted and de-duplicated. SkillsOn and MCPOn are
+// library via the shared toolbudget expansion. SkillsOn and MCPOn are
 // exceptions to their policy only.
 func (e *external) expandTools(ctx context.Context, owner string, t *chatsetupv1beta1.ChatSetupTools) (*setupTools, error) {
 	if t == nil {
 		return nil, nil
 	}
-	out := setupTools{
-		BuiltinsOff: sortedSet(t.BuiltinsOff),
-		BuiltinsOn:  sortedSet(t.BuiltinsOn),
-		AddonsOff:   sortedSet(t.AddonsOff),
-		MCPOff:      sortedSet(t.MCPOff),
-		SkillsOff:   sortedSet(t.SkillsOff),
+	resolved, err := toolbudget.Expand(ctx, e.budgetDoer(), owner, &toolbudget.Policy{
+		SkillsOff:    t.SkillsOff,
+		MCPOff:       t.MCPOff,
+		AddonsOff:    t.AddonsOff,
+		BuiltinsOff:  t.BuiltinsOff,
+		BuiltinsOn:   t.BuiltinsOn,
+		SkillsOffAll: t.SkillsOffAll,
+		SkillsOn:     t.SkillsOn,
+		MCPOffAll:    t.MCPOffAll,
+		MCPOn:        t.MCPOn,
+	})
+	if err != nil {
+		return nil, err
 	}
-	if t.SkillsOffAll {
-		var list skillsList
-		if err := e.do(ctx, http.MethodGet, ownerPath(skillsPath, owner), nil, -1, &list); err != nil {
-			return nil, errors.Wrap(err, "cannot list LocalAI skills")
-		}
-		keep := map[string]bool{}
-		for _, n := range t.SkillsOn {
-			keep[n] = true
-		}
-		for _, s := range list.Skills {
-			if s.Layer == "builtin" || keep[s.ID] || keep[s.Name] {
-				continue
-			}
-			out.SkillsOff = append(out.SkillsOff, s.ID)
-		}
+	if resolved == nil {
+		return nil, nil
 	}
-	if t.MCPOffAll {
-		var list connectorsList
-		if err := e.do(ctx, http.MethodGet, ownerPath(connectorsPath, owner), nil, -1, &list); err != nil {
-			return nil, errors.Wrap(err, "cannot list LocalAI MCP connectors")
-		}
-		keep := map[string]bool{}
-		for _, n := range t.MCPOn {
-			keep[n] = true
-		}
-		for _, c := range list.Connectors {
-			if keep[c.ID] || keep[c.Name] || keep["connector:"+c.ID] {
-				continue
-			}
-			out.MCPOff = append(out.MCPOff, "connector:"+c.ID)
-		}
+	return &setupTools{
+		BuiltinsOff: resolved.BuiltinsOff,
+		BuiltinsOn:  resolved.BuiltinsOn,
+		AddonsOff:   resolved.AddonsOff,
+		MCPOff:      resolved.MCPOff,
+		SkillsOff:   resolved.SkillsOff,
+	}, nil
+}
+
+// budgetDoer adapts the controller's do to the shared toolbudget Doer, which
+// only issues GETs and never needs the If-Match version.
+func (e *external) budgetDoer() toolbudget.Doer {
+	return func(ctx context.Context, method, path string, out any) error {
+		return e.do(ctx, method, path, nil, -1, out)
 	}
-	out.SkillsOff = sortedSet(out.SkillsOff)
-	out.MCPOff = sortedSet(out.MCPOff)
-	return &out, nil
 }
 
 // toEntry converts the desired parameters and their expanded tools to the

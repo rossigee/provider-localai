@@ -13,7 +13,21 @@ import (
 
 	laiclient "github.com/rossigee/localai-client/client"
 	chatsetupv1beta1 "github.com/rossigee/provider-localai/apis/chatsetup/v1beta1"
+	"github.com/rossigee/provider-localai/internal/toolbudget"
 )
+
+// testSkill and testConnector shape the fake server's tool-library responses;
+// the JSON wire shape is what the expansion reads.
+type testSkill struct {
+	ID    string `json:"id"`
+	Name  string `json:"name"`
+	Layer string `json:"layer"`
+}
+
+type testConnector struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
 
 func chatSetup(owner, id, name string, def bool, tools *chatsetupv1beta1.ChatSetupTools) *chatsetupv1beta1.ChatSetup {
 	return &chatsetupv1beta1.ChatSetup{
@@ -32,8 +46,8 @@ type fakeLocalAI struct {
 	version int64
 	doc     setupDoc
 
-	skills     []skillEntry
-	connectors []connectorEntry
+	skills     []testSkill
+	connectors []testConnector
 
 	gets, puts  int
 	lastQuery   string
@@ -45,10 +59,10 @@ func (f *fakeLocalAI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	switch r.URL.Path {
-	case skillsPath:
+	case toolbudget.SkillsPath:
 		_ = json.NewEncoder(w).Encode(map[string]any{"skills": f.skills})
 		return
-	case connectorsPath:
+	case toolbudget.ConnectorsPath:
 		_ = json.NewEncoder(w).Encode(map[string]any{"connectors": f.connectors})
 		return
 	}
@@ -301,13 +315,13 @@ func TestCreateExpandsAllOff(t *testing.T) {
 	f := &fakeLocalAI{
 		exists: true, version: 1,
 		doc: setupDoc{Setups: []setupEntry{{ID: "other", Name: "Other"}}},
-		skills: []skillEntry{
+		skills: []testSkill{
 			{ID: "shared:a", Name: "a", Layer: "shared"},
 			{ID: "personal:b", Name: "b", Layer: "personal"},
 			{ID: "shared:keep", Name: "keep", Layer: "shared"},
 			{ID: "builtin:load", Name: "load_skill", Layer: "builtin"},
 		},
-		connectors: []connectorEntry{
+		connectors: []testConnector{
 			{ID: "c1", Name: "GitOps · Gitea"},
 			{ID: "c2", Name: "agent · Gitea"},
 			{ID: "c3", Name: "Other"},
@@ -350,7 +364,7 @@ func TestObserveAllOffDriftsWhenAToolIsAdded(t *testing.T) {
 			ID: "default", Name: "Default",
 			Tools: &setupTools{SkillsOff: []string{"shared:a"}},
 		}}},
-		skills: []skillEntry{
+		skills: []testSkill{
 			{ID: "shared:a", Name: "a", Layer: "shared"},
 			{ID: "shared:new", Name: "new", Layer: "shared"},
 		},

@@ -22,5 +22,27 @@ spec:
     # acts: [act.spend]
     # Optional: LocalAI user id the trigger (and its runs) belong to.
     # owner: 00000000-0000-0000-0000-000000000000
+    # Optional: the tool budget a no-agent run inherits. When set, the provider
+    # creates and maintains a dedicated source chat carrying these switches and
+    # points sourceChatId at it, so the run inherits the budget instead of every
+    # installed skill. The all-off policies expand from the live skill/connector
+    # library on every reconcile, so a newly installed tool is switched off and
+    # a deleted or drifted source chat is repaired without any fixture change.
+    # Setting toolBudget supersedes sourceChatId (the provider owns the chat).
+    toolBudget:
+      # Switch off every non-builtin skill the owner can see...
+      skillsOffAll: true
+      # ...except these (matched by qualified id or plain name).
+      skillsOn:
+        - gitops-flow
+      # Switch off every MCP connector except these.
+      mcpOffAll: true
+      mcpOn:
+        - GitOps · Gitea
+      # Add-ons switched off (sandbox and ssh stay on by default).
+      addonsOff:
+        - github
+        - kubernetes
+        - mail
   providerConfigRef:
     name: localai
